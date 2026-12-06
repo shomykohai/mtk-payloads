@@ -48,11 +48,16 @@ define arch_only
 $(if $(filter $(ARCH),$(2)),,$(eval override CONFIG_$(1) := n))
 endef
 
+dep_syms   = $(sort $(patsubst deps-%,%,$(filter deps-%,$(.VARIABLES))))
+check_deps = $(foreach s,$(dep_syms),$(if $(filter y,$(CONFIG_$s)),$(foreach d,$(deps-$s),$(call needs,$s,$d))))
+
 include scripts/Makefile.toolchain
 include arch/$(ARCH)/Makefile
 include $(PAYLOAD)/config.mk
 include common/Makefile
 include $(PAYLOAD)/payload.mk
+
+$(call check_deps)
 
 CC      := $(CROSS_COMPILE)gcc
 OBJCOPY := $(CROSS_COMPILE)objcopy
