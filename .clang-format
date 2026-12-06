@@ -8,6 +8,7 @@ TabWidth: 4
 UseTab: Never
 
 BreakBeforeBraces: Attach
+BreakBeforeTernaryOperators: true
 BreakAfterAttributes: Leave
 IndentCaseLabels: true
 IndentPPDirectives: None
@@ -27,6 +28,7 @@ AllowShortCaseLabelsOnASingleLine: false
 
 KeepEmptyLinesAtTheStartOfBlocks: false
 MaxEmptyLinesToKeep: 2
+SeparateDefinitionBlocks: Always
 
 IncludeBlocks: Preserve
 SortIncludes: Never
