@@ -7,7 +7,7 @@
 #include "top.h"
 #include <mmio.h>
 
-static inline int set_bit_mask(uintptr_t addr, uint8_t val, uint32_t mask) {
+static inline int set_bit_mask(uptr addr, u8 val, u32 mask) {
     if (val > 1) return SSR_ERR_INVALID_PARAMETER;
 
     if (val)
@@ -28,7 +28,7 @@ int ssr_cc_init(void) {
 }
 
 void ssr_cc_skip_keyslot_init(void) {
-    uint32_t val = readl(CCC_SKIP_KS_INIT) | 1;
+    u32 val = readl(CCC_SKIP_KS_INIT) | 1;
     writel(val, CCC_SKIP_KS_INIT);
 }
 
@@ -51,7 +51,7 @@ int ssr_pka_clk(bool enable) {
 // TODO: Make these use the correct registers for other SOCs like
 // MT6899. Currently these only work on MT6878 and MT6985
 
-int ssr_rng_set_clk_rate(uint8_t rate) {
+int ssr_rng_set_clk_rate(u8 rate) {
     if (rate > 3) {
         return SSR_ERR_INVALID_RANGE;
     }
@@ -59,7 +59,7 @@ int ssr_rng_set_clk_rate(uint8_t rate) {
     setbits(CLK_CFG_17_CLR, 0x7F);
 
     if (rate != 0) {
-        setbits(CLK_CFG_17_SET, (uint32_t)rate);
+        setbits(CLK_CFG_17_SET, (u32)rate);
     }
 
     setbits(CLK_CFG_UPDATE2, 0x40);
@@ -67,7 +67,7 @@ int ssr_rng_set_clk_rate(uint8_t rate) {
     return 0;
 }
 
-int ssr_ccc_set_clk_rate(uint8_t rate) {
+int ssr_ccc_set_clk_rate(u8 rate) {
     if (rate > 5) {
         return SSR_ERR_INVALID_RANGE;
     }
@@ -75,7 +75,7 @@ int ssr_ccc_set_clk_rate(uint8_t rate) {
     setbits(CLK_CFG_16_CLR, 0x7F0000);
 
     if (rate != 0) {
-        setbits(CLK_CFG_16_SET, (uint32_t)rate << 16);
+        setbits(CLK_CFG_16_SET, (u32)rate << 16);
     }
 
     setbits(CLK_CFG_UPDATE2, 0x10);
@@ -83,7 +83,7 @@ int ssr_ccc_set_clk_rate(uint8_t rate) {
     return 0;
 }
 
-int ssr_kdf_set_clk_rate(uint8_t rate) {
+int ssr_kdf_set_clk_rate(u8 rate) {
     if (rate > 5) {
         return SSR_ERR_INVALID_RANGE;
     }
@@ -91,7 +91,7 @@ int ssr_kdf_set_clk_rate(uint8_t rate) {
     setbits(CLK_CFG_16_CLR, 0x7F000000);
 
     if (rate != 0) {
-        setbits(CLK_CFG_16_SET, (uint32_t)rate << 24);
+        setbits(CLK_CFG_16_SET, (u32)rate << 24);
     }
 
     setbits(CLK_CFG_UPDATE2, 0x20);
@@ -99,7 +99,7 @@ int ssr_kdf_set_clk_rate(uint8_t rate) {
     return 0;
 }
 
-int ssr_pka_set_clk_rate(uint8_t rate) {
+int ssr_pka_set_clk_rate(u8 rate) {
     if (rate > 5) {
         return SSR_ERR_INVALID_RANGE;
     }
@@ -107,7 +107,7 @@ int ssr_pka_set_clk_rate(uint8_t rate) {
     setbits(CLK_CFG_16_CLR, 0x7F00);
 
     if (rate != 0) {
-        setbits(CLK_CFG_16_SET, (uint32_t)rate << 8);
+        setbits(CLK_CFG_16_SET, (u32)rate << 8);
     }
 
     setbits(CLK_CFG_UPDATE2, 0x08);
@@ -116,10 +116,10 @@ int ssr_pka_set_clk_rate(uint8_t rate) {
 }
 
 // Lifecycle state
-uint64_t ssr_get_lcs(void) {
+u64 ssr_get_lcs(void) {
     return (readl(SSR_LCS) >> 13) & 0xF;
 }
 
-uintptr_t vaddr_to_paddr(void* in) {
-    return (uintptr_t)in;
+uptr vaddr_to_paddr(void* in) {
+    return (uptr)in;
 }

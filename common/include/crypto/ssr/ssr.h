@@ -7,15 +7,13 @@
 
 /* SSR (Scalable Security Root) */
 
-#include <stdint.h>
-#include <stddef.h>
-#include <stdbool.h>
+#include <types.h>
 #include <crypto/ssr/registers.h>
 
 int ssr_hw_init(void);
 uint64_t ssr_lcs_get(void);
-void set_ssr_base(uintptr_t base_addr);
-uintptr_t get_ssr_base(void);
+void set_ssr_base(uptr base_addr);
+uptr get_ssr_base(void);
 
 // KDF
 int ssr_key_derive(const uint8_t *label, uint32_t label_len, const uint8_t *context, uint32_t context_len, uint8_t *out, uint32_t out_len);

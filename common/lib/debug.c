@@ -68,15 +68,15 @@ int printf(const char *fmt, ...)
     return ret;
 }
 
-void hexdump(const void *data, size_t size, uint64_t base_addr)
+void hexdump(const void *data, size_t size, u64 base_addr)
 {
-    const uint8_t *bytes = (const uint8_t *)data;
+    const u8 *bytes = (const u8 *)data;
 
     for (size_t i = 0; i < size; i += 16) {
 #ifdef __aarch64__
         printf("%016" PRIx64 ": ", base_addr + i);
 #else
-        printf("%08" PRIx32 ": ", (uint32_t)(base_addr + i));
+        printf("%08" PRIx32 ": ", (u32)(base_addr + i));
 #endif
         for (size_t j = 0; j < 16; j++) {
             if (i + j < size)
@@ -87,7 +87,7 @@ void hexdump(const void *data, size_t size, uint64_t base_addr)
 
         printf(" |");
         for (size_t j = 0; j < 16 && i + j < size; j++) {
-            uint8_t c = bytes[i + j];
+            u8 c = bytes[i + j];
             printf("%c", (c >= 32 && c < 127) ? c : '.');
         }
         printf("|\n");
@@ -111,12 +111,12 @@ static inline int hexval(char c) {
 }
 
 
-void bytes_to_hex(const uint8_t *in, size_t len, char *out) {
+void bytes_to_hex(const u8 *in, size_t len, char *out) {
     for (size_t i = 0; i < len; i++)
         npf_snprintf(out + i * 2, 3, "%02x", in[i]);
 }
 
-int hex_to_bytes(const char *hex, uint8_t *out, size_t max_out_len) {
+int hex_to_bytes(const char *hex, u8 *out, size_t max_out_len) {
     if (!hex || !out) return -1;
 
     size_t hex_len = strlen(hex);
@@ -133,7 +133,7 @@ int hex_to_bytes(const char *hex, uint8_t *out, size_t max_out_len) {
 
         if (hi < 0 || lo < 0) return -1;
 
-        out[i] = (uint8_t)((hi << 4) | lo);
+        out[i] = (u8)((hi << 4) | lo);
     }
 
     return (int)byte_len;

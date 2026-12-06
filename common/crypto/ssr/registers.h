@@ -5,10 +5,10 @@
 
 #pragma once
 
-#include <stdint.h>
+#include <types.h>
 #include <mmio.h>
 
-extern volatile uintptr_t ssr_base;
+extern volatile uptr ssr_base;
 
 #define SSR_BASE            (ssr_base & ~0xFFFFUL)
 #define SSR_TOP             (SSR_BASE + 0x5000)
@@ -296,29 +296,29 @@ typedef enum {
 /// CCC
 
 typedef union {
-    uint8_t data_u8[64];
-    uint32_t data_u32[16];
+    u8 data_u8[64];
+    u32 data_u32[16];
 } SSR_SHA256_BUF_U;
 
 typedef struct {
     SSR_SHA256_BUF_U buf;
-    uintptr_t dma_base_address;
-    uint32_t hash_val[8];
-    uint64_t data_len; // ??
-    uint8_t reserved[10];
+    uptr dma_base_address;
+    u32 hash_val[8];
+    u64 data_len; // ??
+    u8 reserved[10];
 } ssr_sha256_ctx;
 
 typedef union {
-    uint8_t data_u8[128];
-    uint32_t data_u32[32];
+    u8 data_u8[128];
+    u32 data_u32[32];
 } SSR_SHA384_BUF_U;
 
 typedef struct {
     SSR_SHA384_BUF_U buf;
-    uintptr_t dma_base_address;
-    uint32_t hash_val[12];
-    uint64_t data_len; // ??
-    uint8_t reserved[10];
+    uptr dma_base_address;
+    u32 hash_val[12];
+    u64 data_len; // ??
+    u8 reserved[10];
 } ssr_sha384_ctx;
 
 #define CCC_SHA_JOB_ID              CCC_REG(0x02C)

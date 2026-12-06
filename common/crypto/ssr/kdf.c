@@ -11,30 +11,30 @@
 #include "top.h"
 
 
-static void kdf_write_window(uintptr_t dst, const uint8_t *data, uint32_t len, uint32_t words, bool rtl) {
-    uint32_t staging[17] = {0};
-    uint32_t wc;
+static void kdf_write_window(uptr dst, const u8 *data, u32 len, u32 words, bool rtl) {
+    u32 staging[17] = {0};
+    u32 wc;
 
     if (rtl) {
         wc = words;
-        memcpy((uint8_t *)staging + wc * 4 - len, data, len);
+        memcpy((u8 *)staging + wc * 4 - len, data, len);
     } else {
         wc = (len + 3) / 4;
         memcpy(staging, data, len);
     }
 
-    for (uint32_t i = 0; i < wc; i++)
+    for (u32 i = 0; i < wc; i++)
         writel_relaxed(swab32(staging[wc - 1 - i]), dst + i * 4);
 }
 
-uint32_t ssr_kdf_kbkdf_cmac_counter(SsrKdfKeySel key_src, const uint8_t *sw_key, uint32_t key_alg,
-                                     const uint8_t *in, uint32_t inlen,
-                                     uint8_t *out, uint32_t out_len)
+u32 ssr_kdf_kbkdf_cmac_counter(SsrKdfKeySel key_src, const u8 *sw_key, u32 key_alg,
+                                     const u8 *in, u32 inlen,
+                                     u8 *out, u32 out_len)
 {
-    uint32_t fin[SSR_KDF_CMAC_FIN_WORDS] = {0};
-    uint32_t out_buf[16];
-    uint32_t blocks, cmd, status;
-    uint8_t key_size;
+    u32 fin[SSR_KDF_CMAC_FIN_WORDS] = {0};
+    u32 out_buf[16];
+    u32 blocks, cmd, status;
+    u8 key_size;
 
     if (key_alg > 2)
         return SSR_KDF_ERR_BAD_CONFIG;
@@ -50,7 +50,7 @@ uint32_t ssr_kdf_kbkdf_cmac_counter(SsrKdfKeySel key_src, const uint8_t *sw_key,
     blocks = (out_len + 15) / 16;
     key_size = SSR_AES_KEY_SIZE(key_alg);
 
-    memcpy((uint8_t *)fin + sizeof(fin) - inlen, in, inlen);
+    memcpy((u8 *)fin + sizeof(fin) - inlen, in, inlen);
     fin[0] |= inlen;
 
     for (int i = SSR_KDF_CMAC_FIN_WORDS - 1; i >= 0; i--)
@@ -65,7 +65,7 @@ uint32_t ssr_kdf_kbkdf_cmac_counter(SsrKdfKeySel key_src, const uint8_t *sw_key,
 
     cmd = SSR_KDF_CMAC_CMD_START
         | FIELD_PREP(SSR_KDF_CMAC_CMD_KEY_ALG, key_alg)
-        | FIELD_PREP(SSR_KDF_CMAC_CMD_KEY_SRC, (uint32_t)key_src)
+        | FIELD_PREP(SSR_KDF_CMAC_CMD_KEY_SRC, (u32)key_src)
         | FIELD_PREP(SSR_KDF_CMAC_CMD_OUT_BLOCKS, blocks);
 
     writel(cmd, SSR_KDF_CMAC_CMD);
@@ -77,7 +77,7 @@ uint32_t ssr_kdf_kbkdf_cmac_counter(SsrKdfKeySel key_src, const uint8_t *sw_key,
     if (FIELD_GET(SSR_KDF_CMAC_STS_ERR, status))
         return SSR_KDF_ERR_HW_UNKNOWN;
 
-    for (uint32_t n = 0; n < 16; n++)
+    for (u32 n = 0; n < 16; n++)
         out_buf[n] = swab32(readl_relaxed(SSR_KDF_CMAC_OUT(n)));
 
     memcpy(out, out_buf, out_len);
@@ -85,13 +85,13 @@ uint32_t ssr_kdf_kbkdf_cmac_counter(SsrKdfKeySel key_src, const uint8_t *sw_key,
 }
 
 
-uint32_t ssr_kdf_hkdf_sha256(const uint8_t *ikm,  uint32_t ikm_len,
-                               const uint8_t *info, uint32_t info_len,
-                               const uint8_t *salt, uint32_t salt_len,
-                               uint8_t *out,  uint32_t out_len)
+u32 ssr_kdf_hkdf_sha256(const u8 *ikm,  u32 ikm_len,
+                               const u8 *info, u32 info_len,
+                               const u8 *salt, u32 salt_len,
+                               u8 *out,  u32 out_len)
 {
     bool no_salt = (salt == NULL);
-    uint32_t cmd, status;
+    u32 cmd, status;
 
     if (!out || !ikm || !info)
         return SSR_KDF_ERR_NULL_PTR;
@@ -128,8 +128,8 @@ uint32_t ssr_kdf_hkdf_sha256(const uint8_t *ikm,  uint32_t ikm_len,
     if (FIELD_GET(SSR_KDF_HKDF_STS_ERR, status))
         return SSR_KDF_ERR_HW_UNKNOWN;
 
-    for (uint32_t n = 0; n < out_len / 4; n++)
-        ((uint32_t *)out)[n] = swab32(readl_relaxed(SSR_KDF_HKDF_OUT(n)));
+    for (u32 n = 0; n < out_len / 4; n++)
+        ((u32 *)out)[n] = swab32(readl_relaxed(SSR_KDF_HKDF_OUT(n)));
 
     return SSR_OK;
 }

@@ -3,24 +3,23 @@
  * SPDX-FileCopyrightText: 2026 Shomy
  */
 
-#include <stdint.h>
 #include <lib/libc.h>
 #include <crypto/tzcc.h>
 #include <crypto/key_derive.h>
 
-static uintptr_t tzcc_base = 0;
+static uptr tzcc_base = 0;
 
-void set_tzcc_base(uintptr_t base) {
+void set_tzcc_base(uptr base) {
     tzcc_base = base;
 }
 
-uintptr_t get_tzcc_base(void) {
+uptr get_tzcc_base(void) {
     return tzcc_base;
 }
 
-int tzcc_key_derive(const uint8_t *label, uint32_t label_len,
-                    const uint8_t *ctx, uint32_t ctx_len,
-                    uint8_t *out, uint32_t out_len)
+int tzcc_key_derive(const u8 *label, u32 label_len,
+                    const u8 *ctx, u32 ctx_len,
+                    u8 *out, u32 out_len)
 {
     if (tzcc_base == 0)
         return -1;

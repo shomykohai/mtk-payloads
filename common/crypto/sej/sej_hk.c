@@ -96,7 +96,7 @@ void SEJ_V3_init(AES_OPS encrypt, const u32* iv) {
         writel(readl(SEJ_ACONK) & ~SEJ_AES_R2K, SEJ_ACONK);
     } else {
         /* Derive a pattern HUK */
-        for (uint32_t i = 0; i < 3; i++) {
+        for (u32 i = 0; i < 3; i++) {
             writel(g_AC_FIXED_PATTERN[i][0], SEJ_ASRC0);
             writel(g_AC_FIXED_PATTERN[i][1], SEJ_ASRC1);
             writel(g_AC_FIXED_PATTERN[i][2], SEJ_ASRC2);
@@ -124,7 +124,7 @@ void SEJ_V3_init(AES_OPS encrypt, const u32* iv) {
 }
 
 void SEJ_V3_Run(volatile u32* p_src, u32 length, volatile u32* p_dst) {
-    uint32_t processed_bytes = 0;
+    u32 processed_bytes = 0;
 
     while (processed_bytes < length) {
         writel(p_src[0], SEJ_ASRC0);
@@ -150,7 +150,7 @@ void SEJ_V3_Run(volatile u32* p_src, u32 length, volatile u32* p_dst) {
 
 void SEJ_V3_Terminate(void) {
     writel(SEJ_AES_CLR, SEJ_ACON2);
-    for (int32_t i = 0; i < 8; i++){
+    for (u32 i = 0; i < 8; i++){
         writel(0, SEJ_AKEY0 + (4 * i));
     }
 }

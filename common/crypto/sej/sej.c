@@ -87,18 +87,18 @@ const u8 DEFAULT_SEED[32] = {
     0x38, 0x37, 0x34, 0x42, 0x33, 0x36, 0x42, 0x32,
 };
 
-volatile uintptr_t hacc_base = 0x1000A000;
+volatile uptr hacc_base = 0x1000A000;
 
-void set_sej_base(uintptr_t base_addr) {
+void set_sej_base(uptr base_addr) {
     hacc_base = base_addr;
 }
 
-uintptr_t get_sej_base(void) {
+uptr get_sej_base(void) {
     return hacc_base;
 }
 
 
-void sej_init(uintptr_t base_addr) {
+void sej_init(uptr base_addr) {
     AES_IV iv;
     set_sej_base(base_addr);
 
@@ -131,7 +131,7 @@ u32 sej_set_otp(u32* otp){
 }
 
 void sej_clear_otp() {
-    for (int32_t i = 0; i < 8; i++) {
+    for (u32 i = 0; i < 8; i++) {
         writel(0, SEJ_SW_OTP0 + (4 * i));
     }
 }
@@ -161,7 +161,7 @@ int sej_set_key(AES_KEY_ID id,AES_KEY_SZ key) {
     for(int i=0; i < 8; i++)
         writel(0, SEJ_AKEY0 + (i * 4));
 
-    uint8_t* p_key = g_sej_ctx.hw_key;
+    u8 *p_key = g_sej_ctx.hw_key;
 
     switch (id) {
         case AES_HW_KEY:
@@ -232,8 +232,8 @@ int sp_sej_enc(u8* buf, u8* out, sej_param_t desc) {
         xor_buf(buf, (const u8*)g_AC_BOOTROM_IV, xor_bytes, buf);
     }
 
-    SEJ_V3_init(AES_ENC, (const uint32_t*)g_AC_BOOTROM_IV);
-    SEJ_V3_Run((volatile uint32_t*)buf, desc.length, (volatile uint32_t*)out);
+    SEJ_V3_init(AES_ENC, (const u32*)g_AC_BOOTROM_IV);
+    SEJ_V3_Run((volatile u32*)buf, desc.length, (volatile u32*)out);
     SEJ_V3_Terminate();
     return success;
 }
@@ -251,8 +251,8 @@ int sp_sej_dec(u8* buf, u8* out, sej_param_t desc) {
         return sej_do_aes(AES_DEC, buf, out, desc.length);
     }
 
-    SEJ_V3_init(AES_DEC, (const uint32_t*)g_AC_BOOTROM_IV);
-    SEJ_V3_Run((volatile uint32_t*)buf, desc.length, (volatile uint32_t*)out);
+    SEJ_V3_init(AES_DEC, (const u32*)g_AC_BOOTROM_IV);
+    SEJ_V3_Run((volatile u32*)buf, desc.length, (volatile u32*)out);
     SEJ_V3_Terminate();
 
     if (desc.xor_en) {

@@ -12,36 +12,36 @@
 #include "ccc.h"
 
 int ssr_ccc_sha256_compress(ssr_sha256_ctx *ctx, const void *data, size_t len) {
-    uintptr_t ccc   = ctx->dma_base_address;
+    uptr ccc   = ctx->dma_base_address;
     bool first = (ctx->reserved[0] == 0);
 
-    flush_dcache_range((uintptr_t)data, len);
+    flush_dcache_range((uptr)data, len);
 
-    uint64_t paddr = (uint64_t)(uintptr_t)vaddr_to_paddr((void *)data);
-    uint64_t bit_len = (uint64_t)len * 8;
+    u64 paddr = (u64)(uptr)vaddr_to_paddr((void *)data);
+    u64 bit_len = (u64)len * 8;
 
     bool high_paddr = (paddr >> 32) != 0;
     bool high_bitlen = (bit_len >> 32) != 0;
 
-    uint32_t avail;
+    u32 avail;
     do { avail = readl(ccc + 0x100); } while ((avail & 0xFF) < 6);
 
-    uint32_t cmd0 = (first ? 0x30000000U : 0x31000000U)
-                  | ((uint32_t)high_bitlen << 7)
-                  | ((uint32_t)high_paddr << 8);
+    u32 cmd0 = (first ? 0x30000000U : 0x31000000U)
+                  | ((u32)high_bitlen << 7)
+                  | ((u32)high_paddr << 8);
 
-    uint32_t seq = ((uint32_t)readl(ccc + 0x2C) + 1) & 0xFFFF;
+    u32 seq = ((u32)readl(ccc + 0x2C) + 1) & 0xFFFF;
     if (!seq) seq = 1;
 
     writel_relaxed(cmd0, ccc + 0x104);
     writel_relaxed(seq | (first ? 0U : 0x20000000U), ccc + 0x104);
-    writel_relaxed(high_paddr ? ((uint32_t)(paddr >> 16) & 0x000F0000U) : 0, ccc + 0x104);
-    writel_relaxed((uint32_t)bit_len, ccc + 0x104);
-    writel_relaxed((uint32_t)paddr, ccc + 0x104);
+    writel_relaxed(high_paddr ? ((u32)(paddr >> 16) & 0x000F0000U) : 0, ccc + 0x104);
+    writel_relaxed((u32)bit_len, ccc + 0x104);
+    writel_relaxed((u32)paddr, ccc + 0x104);
 
     int nwords = 5;
     if (high_bitlen) {
-        writel_relaxed((uint32_t)(bit_len >> 32), ccc + 0x104);
+        writel_relaxed((u32)(bit_len >> 32), ccc + 0x104);
         nwords = 6;
     }
 
@@ -53,43 +53,43 @@ int ssr_ccc_sha256_compress(ssr_sha256_ctx *ctx, const void *data, size_t len) {
     if (ssr_poll_when(ccc + 0x2C, 0xFFFF, seq, SSR_TIMEOUT))
         return SSR_CCC_TIMEOUT;
 
-    if ((int32_t)readl(ccc + 0x2C) < 0)
+    if ((i32)readl(ccc + 0x2C) < 0)
         return SSR_CCC_ERROR;
 
     return SSR_OK;
 }
 
 static int ssr_ccc_sha384_compress(ssr_sha384_ctx *ctx, const void *data, size_t len) {
-    uintptr_t ccc = ctx->dma_base_address;
+    uptr ccc = ctx->dma_base_address;
     bool first = (ctx->reserved[0] == 0);
 
-    flush_dcache_range((uintptr_t)data, len);
+    flush_dcache_range((uptr)data, len);
 
-    uint64_t paddr = (uint64_t)(uintptr_t)vaddr_to_paddr((void *)data);
-    uint64_t bit_len = (uint64_t)len * 8;
+    u64 paddr = (u64)(uptr)vaddr_to_paddr((void *)data);
+    u64 bit_len = (u64)len * 8;
 
     bool high_paddr = (paddr >> 32) != 0;
     bool high_bitlen = (len >> 29) != 0;
 
-    uint32_t avail;
+    u32 avail;
     do { avail = readl(ccc + 0x100); } while ((avail & 0xFF) < 6);
 
-    uint32_t cmd0 = (high_bitlen ? 0x2000880U : 0x2000800U)
-                  | ((uint32_t)high_paddr << 8)
+    u32 cmd0 = (high_bitlen ? 0x2000880U : 0x2000800U)
+                  | ((u32)high_paddr << 8)
                   | (first ? 0x30000000U : 0x31000000U);
 
-    uint32_t seq = ((uint32_t)readl(ccc + 0x2C) + 1) & 0xFFFF;
+    u32 seq = ((u32)readl(ccc + 0x2C) + 1) & 0xFFFF;
     if (!seq) seq = 1;
 
     writel_relaxed(cmd0, ccc + 0x104);
     writel_relaxed(seq | (first ? 0U : 0x20000000U), ccc + 0x104);
-    writel_relaxed(high_paddr ? ((uint32_t)(paddr >> 16) & 0x000F0000U) : 0, ccc + 0x104);
-    writel_relaxed((uint32_t)bit_len, ccc + 0x104);
-    writel_relaxed((uint32_t)paddr,   ccc + 0x104);
+    writel_relaxed(high_paddr ? ((u32)(paddr >> 16) & 0x000F0000U) : 0, ccc + 0x104);
+    writel_relaxed((u32)bit_len, ccc + 0x104);
+    writel_relaxed((u32)paddr,   ccc + 0x104);
 
     int nwords = 5;
     if (high_bitlen) {
-        writel_relaxed((uint32_t)(bit_len >> 32), ccc + 0x104);
+        writel_relaxed((u32)(bit_len >> 32), ccc + 0x104);
         nwords = 6;
     }
 
@@ -101,13 +101,13 @@ static int ssr_ccc_sha384_compress(ssr_sha384_ctx *ctx, const void *data, size_t
     if (ssr_poll_when(ccc + 0x2C, 0xFFFF, seq, SSR_TIMEOUT))
         return SSR_CCC_TIMEOUT;
 
-    if ((int32_t)readl(ccc + 0x2C) < 0)
+    if ((i32)readl(ccc + 0x2C) < 0)
         return SSR_CCC_ERROR;
 
     return SSR_OK;
 }
 
-void ssr_ccc_sha_read_output(uintptr_t ccc, uint32_t *dst, int n) {
+void ssr_ccc_sha_read_output(uptr ccc, u32 *dst, int n) {
     for (int k = 0; k < n; k++)
         dst[k] = swab32(readl(ccc + 0x034 + (n - 1 - k) * 4));
 }
@@ -122,7 +122,7 @@ int ssr_ccc_sha256_init(ssr_sha256_ctx *ctx) {
 }
 
 
-int ssr_ccc_sha256_process(ssr_sha256_ctx *ctx, uint8_t *in, size_t inlen) {
+int ssr_ccc_sha256_process(ssr_sha256_ctx *ctx, u8 *in, size_t inlen) {
     if (!ctx || !in)
         return SSR_KDF_ERR_NULL_PTR;
 
@@ -156,23 +156,23 @@ int ssr_ccc_sha256_process(ssr_sha256_ctx *ctx, uint8_t *in, size_t inlen) {
     return SSR_OK;
 }
 
-int ssr_ccc_sha256_done(ssr_sha256_ctx *ctx, uint8_t *out) {
+int ssr_ccc_sha256_done(ssr_sha256_ctx *ctx, u8 *out) {
     if (!ctx || !out)
         return SSR_KDF_ERR_NULL_PTR;
 
     size_t pos = (size_t)(ctx->data_len & 0x3F);
     size_t pad_len = (pos < 56) ? 64 : 128;
     size_t len_off = pad_len - 8;
-    uint64_t total = ctx->data_len;
+    u64 total = ctx->data_len;
 
-    uint8_t pad[128];
+    u8 pad[128];
     memset(pad, 0, pad_len);
     memcpy(pad, &ctx->buf.data_u8[0], pos);
     pad[pos] = 0x80;
 
-    uint64_t bits = total * 8;
+    u64 bits = total * 8;
     for (int i = 7; i >= 0; i--) {
-        pad[len_off + (size_t)i] = (uint8_t)(bits & 0xFF);
+        pad[len_off + (size_t)i] = (u8)(bits & 0xFF);
         bits >>= 8;
     }
 
@@ -184,42 +184,42 @@ int ssr_ccc_sha256_done(ssr_sha256_ctx *ctx, uint8_t *out) {
     return SSR_OK;
 }
 
-int ssr_ccc_sha256(uint8_t *in, size_t inlen, uint8_t *out) {
+int ssr_ccc_sha256(u8 *in, size_t inlen, u8 *out) {
     if (!in || !out)
         return SSR_KDF_ERR_NULL_PTR;
 
-    uintptr_t ccc = SSR_CCC_BASE;
+    uptr ccc = SSR_CCC_BASE;
 
-    flush_dcache_range((uintptr_t)in, inlen);
-    uint64_t paddr = (uint64_t)(uintptr_t)vaddr_to_paddr(in);
-    uint64_t bit_len = (uint64_t)inlen * 8;
+    flush_dcache_range((uptr)in, inlen);
+    u64 paddr = (u64)(uptr)vaddr_to_paddr(in);
+    u64 bit_len = (u64)inlen * 8;
 
     bool high_paddr = (paddr >> 32) != 0;
     bool high_bitlen = (bit_len >> 32) != 0;
 
-    uint8_t type = CCC_SHA256_TYPE;
+    u8 type = CCC_SHA256_TYPE;
 
-    uint32_t avail;
+    u32 avail;
     do { avail = readl(ccc + 0x100); } while ((avail & 0xF8) == 0);
 
-    uint32_t cmd0 = 0x30000000U
-                  | ((uint32_t)(type & 3) << 25)
-                  | ((uint32_t)(type >> 2 & 1) << 11)
-                  | ((uint32_t)high_bitlen <<  7)
-                  | ((uint32_t)high_paddr <<  8);
+    u32 cmd0 = 0x30000000U
+                  | ((u32)(type & 3) << 25)
+                  | ((u32)(type >> 2 & 1) << 11)
+                  | ((u32)high_bitlen <<  7)
+                  | ((u32)high_paddr <<  8);
 
-    uint32_t seq = ((uint32_t)readl(ccc + 0x2C) + 1) & 0xFFFF;
+    u32 seq = ((u32)readl(ccc + 0x2C) + 1) & 0xFFFF;
     if (!seq) seq = 1;
 
     writel_relaxed(cmd0, ccc + 0x104);
     writel_relaxed(seq | 0x80000000U, ccc + 0x104);
-    writel_relaxed(high_paddr ? ((uint32_t)(paddr >> 16) & 0x000F0000U) : 0, ccc + 0x104);
-    writel_relaxed((uint32_t)bit_len, ccc + 0x104);
-    writel_relaxed((uint32_t)paddr, ccc + 0x104);
+    writel_relaxed(high_paddr ? ((u32)(paddr >> 16) & 0x000F0000U) : 0, ccc + 0x104);
+    writel_relaxed((u32)bit_len, ccc + 0x104);
+    writel_relaxed((u32)paddr, ccc + 0x104);
 
     int nwords = 5;
     if (high_bitlen) {
-        writel_relaxed((uint32_t)(bit_len >> 32), ccc + 0x104);
+        writel_relaxed((u32)(bit_len >> 32), ccc + 0x104);
         nwords = 6;
     }
 
@@ -228,10 +228,10 @@ int ssr_ccc_sha256(uint8_t *in, size_t inlen, uint8_t *out) {
     if (ssr_poll_until(ccc + 0x2C, seq, 0xFFFF, SSR_TIMEOUT))
         return SSR_CCC_TIMEOUT;
 
-    if ((int32_t)readl(ccc + 0x2C) >= 0)
+    if ((i32)readl(ccc + 0x2C) >= 0)
         return SSR_CCC_ERROR;
 
-    uint32_t buf[8];
+    u32 buf[8];
     ssr_ccc_sha_read_output(ccc, buf, 8);
     memcpy(out, buf, 32);
     return SSR_OK;
@@ -245,7 +245,7 @@ int ssr_ccc_sha384_init(ssr_sha384_ctx *ctx) {
     return SSR_OK;
 }
 
-int ssr_ccc_sha384_process(ssr_sha384_ctx *ctx, uint8_t *in, size_t inlen) {
+int ssr_ccc_sha384_process(ssr_sha384_ctx *ctx, u8 *in, size_t inlen) {
     if (!ctx || !in)
         return SSR_KDF_ERR_NULL_PTR;
 
@@ -280,23 +280,23 @@ int ssr_ccc_sha384_process(ssr_sha384_ctx *ctx, uint8_t *in, size_t inlen) {
 }
 
 
-int ssr_ccc_sha384_done(ssr_sha384_ctx *ctx, uint8_t *out) {
+int ssr_ccc_sha384_done(ssr_sha384_ctx *ctx, u8 *out) {
     if (!ctx || !out)
         return (int)SSR_KDF_ERR_NULL_PTR;
 
     size_t pos = (size_t)(ctx->data_len & 0x7F);
     size_t pad_len = (pos < 112) ? 128 : 256;
     size_t len_off = pad_len - 8;
-    uint64_t total = ctx->data_len;
+    u64 total = ctx->data_len;
 
-    uint8_t pad[256];
+    u8 pad[256];
     memset(pad, 0, pad_len);
     memcpy(pad, &ctx->buf.data_u8[0], pos);
     pad[pos] = 0x80;
 
-    uint64_t bits = total * 8;
+    u64 bits = total * 8;
     for (int i = 7; i >= 0; i--) {
-        pad[len_off + (size_t)i] = (uint8_t)(bits & 0xFF);
+        pad[len_off + (size_t)i] = (u8)(bits & 0xFF);
         bits >>= 8;
     }
 
@@ -309,42 +309,42 @@ int ssr_ccc_sha384_done(ssr_sha384_ctx *ctx, uint8_t *out) {
 }
 
 
-int ssr_ccc_sha384(uint8_t *in, size_t inlen, uint8_t *out) {
+int ssr_ccc_sha384(u8 *in, size_t inlen, u8 *out) {
     if (!in || !out)
         return SSR_KDF_ERR_NULL_PTR;
 
-    uintptr_t ccc = SSR_CCC_BASE;
+    uptr ccc = SSR_CCC_BASE;
 
-    flush_dcache_range((uintptr_t)in, inlen);
-    uint64_t paddr = (uint64_t)(uintptr_t)vaddr_to_paddr(in);
-    uint64_t bit_len = (uint64_t)inlen * 8;
+    flush_dcache_range((uptr)in, inlen);
+    u64 paddr = (u64)(uptr)vaddr_to_paddr(in);
+    u64 bit_len = (u64)inlen * 8;
 
     bool high_paddr = (paddr >> 32) != 0;
     bool high_bitlen = (inlen >> 29) != 0;
 
-    uint8_t type = CCC_SHA384_TYPE;
+    u8 type = CCC_SHA384_TYPE;
 
-    uint32_t avail;
+    u32 avail;
     do { avail = readl(ccc + 0x100); } while ((avail & 0xF8) == 0);
 
-    uint32_t cmd0 = 0x30000000U
-                  | ((uint32_t)(type & 3)  << 25)
-                  | ((uint32_t)(type >> 2 & 1) << 11)
-                  | ((uint32_t)high_bitlen <<  7)
-                  | ((uint32_t)high_paddr <<  8);
+    u32 cmd0 = 0x30000000U
+                  | ((u32)(type & 3)  << 25)
+                  | ((u32)(type >> 2 & 1) << 11)
+                  | ((u32)high_bitlen <<  7)
+                  | ((u32)high_paddr <<  8);
 
-    uint32_t seq = ((uint32_t)readl(ccc + 0x2C) + 1) & 0xFFFF;
+    u32 seq = ((u32)readl(ccc + 0x2C) + 1) & 0xFFFF;
     if (!seq) seq = 1;
 
     writel_relaxed(cmd0, ccc + 0x104);
     writel_relaxed(seq | 0x80000000U, ccc + 0x104);
-    writel_relaxed(high_paddr ? ((uint32_t)(paddr >> 16) & 0x000F0000U) : 0, ccc + 0x104);
-    writel_relaxed((uint32_t)bit_len, ccc + 0x104);
-    writel_relaxed((uint32_t)paddr, ccc + 0x104);
+    writel_relaxed(high_paddr ? ((u32)(paddr >> 16) & 0x000F0000U) : 0, ccc + 0x104);
+    writel_relaxed((u32)bit_len, ccc + 0x104);
+    writel_relaxed((u32)paddr, ccc + 0x104);
 
     int nwords = 5;
     if (high_bitlen) {
-        writel_relaxed((uint32_t)(bit_len >> 32), ccc + 0x104);
+        writel_relaxed((u32)(bit_len >> 32), ccc + 0x104);
         nwords = 6;
     }
 
@@ -353,10 +353,10 @@ int ssr_ccc_sha384(uint8_t *in, size_t inlen, uint8_t *out) {
     if (ssr_poll_until(ccc + 0x2C, seq, 0xFFFF, SSR_TIMEOUT))
         return SSR_CCC_TIMEOUT;
 
-    if ((int32_t)readl(ccc + 0x2C) >= 0)
+    if ((i32)readl(ccc + 0x2C) >= 0)
         return SSR_CCC_ERROR;
 
-    uint32_t buf[12];
+    u32 buf[12];
     ssr_ccc_sha_read_output(ccc, buf, 12);
     memcpy(out, buf, 48);
     return SSR_OK;

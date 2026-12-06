@@ -6,8 +6,7 @@
 #ifndef RPMB_H
 #define RPMB_H
 
-#include <stdint.h>
-#include <stdbool.h>
+#include <types.h>
 
 #define MAX_RPMB_PARTS 4
 #define RPMB_DATA_SZ  256

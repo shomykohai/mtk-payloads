@@ -14,36 +14,36 @@
 #include "ccc.h"
 #include <crypto/ssr/ssr.h>
 
-volatile uintptr_t ssr_base;
+volatile uptr ssr_base;
 
 int ssr_hw_init(void) {
     int status = ssr_cc_init();
     return status;
 }
 
-uint64_t ssr_lcs_get(void) {
+u64 ssr_lcs_get(void) {
     ssr_ccc_clk(true);
     ssr_kdf_clk(true);
-    uint64_t val = ssr_get_lcs();
+    u64 val = ssr_get_lcs();
     ssr_kdf_clk(false);
     ssr_ccc_clk(false);
     return val;
 }
 
-void set_ssr_base(uintptr_t base_addr) {
+void set_ssr_base(uptr base_addr) {
     ssr_base = (base_addr & ~0xFFFFUL);
 }
 
-uintptr_t get_ssr_base(void) {
+uptr get_ssr_base(void) {
     return ssr_base;
 }
 
-int ssr_key_derive(const uint8_t *label, uint32_t label_len,
-                          const uint8_t *context, uint32_t context_len,
-                          uint8_t *out, uint32_t out_len)
+int ssr_key_derive(const u8 *label, u32 label_len,
+                          const u8 *context, u32 context_len,
+                          u8 *out, u32 out_len)
 {
-    uint8_t  input[SSR_KDF_CMAC_FIN_MAX];
-    uint8_t *p = input;
+    u8  input[SSR_KDF_CMAC_FIN_MAX];
+    u8 *p = input;
     int status;
 
     if (!label || !context || !out)
@@ -65,7 +65,7 @@ int ssr_key_derive(const uint8_t *label, uint32_t label_len,
     memcpy(p, context, context_len);
     p += context_len;
 
-    *p = (uint8_t)(out_len << 3);
+    *p = (u8)(out_len << 3);
 
     ssr_kdf_clk(true);
     status = ssr_kdf_kbkdf_cmac_counter(
@@ -73,7 +73,7 @@ int ssr_key_derive(const uint8_t *label, uint32_t label_len,
             NULL,
             AES_256,
             input,
-            (uint32_t)(p - input) + 1,
+            (u32)(p - input) + 1,
             out,
             out_len);
 
@@ -82,7 +82,7 @@ int ssr_key_derive(const uint8_t *label, uint32_t label_len,
     return status;
 }
 
-int ssr_rsa_2048(uint32_t* sign, uint8_t* exp, uint32_t* modulus, uint32_t* result) {
+int ssr_rsa_2048(u32* sign, u8* exp, u32* modulus, u32* result) {
     ssr_pka_clk(true);
     int status = pka_rsa_modexp(SSR_PKA_RSA_MODE_2048, result, sign, exp, modulus, PKA_RSA_SIGN_TIMEOUT);
     ssr_pka_clk(false);
@@ -90,62 +90,62 @@ int ssr_rsa_2048(uint32_t* sign, uint8_t* exp, uint32_t* modulus, uint32_t* resu
     return status;
 }
 
-int ssr_rsa_3072(uint32_t* sign, uint8_t* exp, uint32_t* modulus, uint32_t* result) {
+int ssr_rsa_3072(u32* sign, u8* exp, u32* modulus, u32* result) {
     ssr_pka_clk(true);
     int status = pka_rsa_modexp(SSR_PKA_RSA_MODE_3072, result, sign, exp, modulus, PKA_RSA_SIGN_TIMEOUT);
     ssr_pka_clk(false);
     return status;
 }
 
-int ssr_ecdh_gen_key_p256(uint8_t *priv_key, uint8_t *pub_x, uint8_t *pub_y) {
-    const uint32_t *ops[] = { (uint32_t *)priv_key, NULL, NULL, NULL, NULL, NULL };
+int ssr_ecdh_gen_key_p256(u8 *priv_key, u8 *pub_x, u8 *pub_y) {
+    const u32 *ops[] = { (u32 *)priv_key, NULL, NULL, NULL, NULL, NULL };
     ssr_pka_clk(true);
-    int status = pka_ecc_op(SSR_PKA_ECC_CURVE_NIST_P256, SSR_PKA_OP_ECC_GENKEY, ops, 1, (uint32_t *)pub_x, (uint32_t *)pub_y);
+    int status = pka_ecc_op(SSR_PKA_ECC_CURVE_NIST_P256, SSR_PKA_OP_ECC_GENKEY, ops, 1, (u32 *)pub_x, (u32 *)pub_y);
     ssr_pka_clk(false);
     return status;
 }
 
-int ssr_ecdh_gen_key_p384(uint8_t *priv_key, uint8_t *pub_x, uint8_t *pub_y) {
-    const uint32_t *ops[] = { (uint32_t *)priv_key, NULL, NULL, NULL, NULL, NULL };
+int ssr_ecdh_gen_key_p384(u8 *priv_key, u8 *pub_x, u8 *pub_y) {
+    const u32 *ops[] = { (u32 *)priv_key, NULL, NULL, NULL, NULL, NULL };
     ssr_pka_clk(true);
-    int status = pka_ecc_op(SSR_PKA_ECC_CURVE_NIST_P384, SSR_PKA_OP_ECC_GENKEY, ops, 1, (uint32_t *)pub_x, (uint32_t *)pub_y);
+    int status = pka_ecc_op(SSR_PKA_ECC_CURVE_NIST_P384, SSR_PKA_OP_ECC_GENKEY, ops, 1, (u32 *)pub_x, (u32 *)pub_y);
     ssr_pka_clk(false);
     return status;
 }
 
-int ssr_ecdsa_sign_p256(uint8_t *priv_key, uint8_t *ephem_k, uint8_t *hash, uint8_t *sign_r, uint8_t *sign_s) {
-    const uint32_t *ops[] = { (uint32_t *)priv_key, NULL, (uint32_t *)ephem_k, NULL, (uint32_t *)hash, NULL };
+int ssr_ecdsa_sign_p256(u8 *priv_key, u8 *ephem_k, u8 *hash, u8 *sign_r, u8 *sign_s) {
+    const u32 *ops[] = { (u32 *)priv_key, NULL, (u32 *)ephem_k, NULL, (u32 *)hash, NULL };
     ssr_pka_clk(true);
-    int status = pka_ecc_op(SSR_PKA_ECC_CURVE_NIST_P256, SSR_PKA_OP_ECC_SIGN_P256, ops, 3, (uint32_t *)sign_r, (uint32_t *)sign_s);
+    int status = pka_ecc_op(SSR_PKA_ECC_CURVE_NIST_P256, SSR_PKA_OP_ECC_SIGN_P256, ops, 3, (u32 *)sign_r, (u32 *)sign_s);
     ssr_pka_clk(false);
     return status;
 }
 
-int ssr_ecdsa_sign_p384(uint8_t *priv_key, uint8_t *ephem_k, uint8_t *hash, uint8_t *sign_r, uint8_t *sign_s) {
-    const uint32_t *ops[] = { (uint32_t *)priv_key, NULL, (uint32_t *)ephem_k, NULL, (uint32_t *)hash, NULL };
+int ssr_ecdsa_sign_p384(u8 *priv_key, u8 *ephem_k, u8 *hash, u8 *sign_r, u8 *sign_s) {
+    const u32 *ops[] = { (u32 *)priv_key, NULL, (u32 *)ephem_k, NULL, (u32 *)hash, NULL };
     ssr_pka_clk(true);
-    int status = pka_ecc_op(SSR_PKA_ECC_CURVE_NIST_P384, SSR_PKA_OP_ECC_SIGN_P384, ops, 3, (uint32_t *)sign_r, (uint32_t *)sign_s);
+    int status = pka_ecc_op(SSR_PKA_ECC_CURVE_NIST_P384, SSR_PKA_OP_ECC_SIGN_P384, ops, 3, (u32 *)sign_r, (u32 *)sign_s);
     ssr_pka_clk(false);
     return status;
 }
 
-int ssr_ecdsa_vfy_p256(uint8_t *pub_x, uint8_t *pub_y, uint8_t *hash, uint8_t *sig_r, uint8_t *sig_s, uint8_t *sig_r_prime) {
-    const uint32_t *ops[] = { (uint32_t *)sig_r, (uint32_t *)pub_x, (uint32_t *)pub_y, (uint32_t *)sig_s, (uint32_t *)hash, NULL };
+int ssr_ecdsa_vfy_p256(u8 *pub_x, u8 *pub_y, u8 *hash, u8 *sig_r, u8 *sig_s, u8 *sig_r_prime) {
+    const u32 *ops[] = { (u32 *)sig_r, (u32 *)pub_x, (u32 *)pub_y, (u32 *)sig_s, (u32 *)hash, NULL };
     ssr_pka_clk(true);
-    int status = pka_ecc_op(SSR_PKA_ECC_CURVE_NIST_P256, SSR_PKA_OP_ECC_VERIFY_P256, ops, 5, (uint32_t *)sig_r_prime, NULL);
+    int status = pka_ecc_op(SSR_PKA_ECC_CURVE_NIST_P256, SSR_PKA_OP_ECC_VERIFY_P256, ops, 5, (u32 *)sig_r_prime, NULL);
     ssr_pka_clk(false);
     return status;
 }
 
-int ssr_ecdsa_vfy_p384(uint8_t *pub_x, uint8_t *pub_y, uint8_t *hash, uint8_t *sig_r, uint8_t *sig_s, uint8_t *sig_r_prime) {
-    const uint32_t *ops[] = { (uint32_t *)sig_r, (uint32_t *)pub_x, (uint32_t *)pub_y, (uint32_t *)sig_s, (uint32_t *)hash, NULL };
+int ssr_ecdsa_vfy_p384(u8 *pub_x, u8 *pub_y, u8 *hash, u8 *sig_r, u8 *sig_s, u8 *sig_r_prime) {
+    const u32 *ops[] = { (u32 *)sig_r, (u32 *)pub_x, (u32 *)pub_y, (u32 *)sig_s, (u32 *)hash, NULL };
     ssr_pka_clk(true);
-    int status = pka_ecc_op(SSR_PKA_ECC_CURVE_NIST_P384, SSR_PKA_OP_ECC_VERIFY_P384, ops, 5, (uint32_t *)sig_r_prime, NULL);
+    int status = pka_ecc_op(SSR_PKA_ECC_CURVE_NIST_P384, SSR_PKA_OP_ECC_VERIFY_P384, ops, 5, (u32 *)sig_r_prime, NULL);
     ssr_pka_clk(false);
     return status;
 }
 
-int ssr_sha256(uint8_t* in, size_t inlen, uint8_t* out) {
+int ssr_sha256(u8* in, size_t inlen, u8* out) {
     int status = 0;
 
     if (in == NULL) {
@@ -181,7 +181,7 @@ int ssr_sha256_init(ssr_sha256_ctx* ctx) {
     return status;
 }
 
-int ssr_sha256_process(ssr_sha256_ctx* ctx, uint8_t* in, size_t inlen) {
+int ssr_sha256_process(ssr_sha256_ctx* ctx, u8* in, size_t inlen) {
     int status = 2;
 
     if (ctx != NULL && in != NULL) {
@@ -212,7 +212,7 @@ err:
     return status;
 }
 
-int ssr_sha256_done(ssr_sha256_ctx *ctx, uint8_t* out) {
+int ssr_sha256_done(ssr_sha256_ctx *ctx, u8* out) {
     int status = 0;
 
     if (ctx != NULL && out != NULL) {
@@ -224,7 +224,7 @@ int ssr_sha256_done(ssr_sha256_ctx *ctx, uint8_t* out) {
     return status;
 }
 
-int ssr_sha384(uint8_t* in, size_t inlen, uint8_t* out) {
+int ssr_sha384(u8* in, size_t inlen, u8* out) {
     int status = 0;
 
     if (in == NULL) {
@@ -260,7 +260,7 @@ int ssr_sha384_init(ssr_sha384_ctx* ctx) {
     return status;
 }
 
-int ssr_sha384_process(ssr_sha384_ctx* ctx, uint8_t* in, size_t inlen) {
+int ssr_sha384_process(ssr_sha384_ctx* ctx, u8* in, size_t inlen) {
     int status = 2;
 
     if (ctx != NULL && in != NULL) {
@@ -291,7 +291,7 @@ err:
     return status;
 }
 
-int ssr_sha384_done(ssr_sha384_ctx *ctx, uint8_t* out) {
+int ssr_sha384_done(ssr_sha384_ctx *ctx, u8* out) {
     int status = 0;
 
     if (ctx != NULL && out != NULL) {
