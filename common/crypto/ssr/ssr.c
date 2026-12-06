@@ -14,7 +14,11 @@
 #include "ccc.h"
 #include <crypto/ssr/ssr.h>
 
-volatile uptr ssr_base;
+#ifndef CONFIG_SSR_BASE
+#define CONFIG_SSR_BASE 0
+#endif
+
+volatile uptr ssr_base = CONFIG_SSR_BASE;
 
 int ssr_hw_init(void) {
     int status = ssr_cc_init();
@@ -30,11 +34,11 @@ u64 ssr_lcs_get(void) {
     return val;
 }
 
-void set_ssr_base(uptr base_addr) {
+void ssr_set_base(uptr base_addr) {
     ssr_base = (base_addr & ~0xFFFFUL);
 }
 
-uptr get_ssr_base(void) {
+uptr ssr_get_base(void) {
     return ssr_base;
 }
 
