@@ -556,6 +556,9 @@ static int mmc_init_full(struct mmc_dev *dev, u32 flags) {
     err = mmc_identify(dev);
     if (err != MMC_ERR_NONE) {
         printf("[MMC] identify failed\n");
+#if CONFIG_MMC_DEBUG
+        msdc_dump_regs(dev);
+#endif
         msdc_set_clk(dev, saved_clk);
         return err;
     }
@@ -592,6 +595,11 @@ int mmc_init(struct mmc_dev *dev, uptr base, u32 flags) {
     else
         err = mmc_init_attached(dev, flags);
 
+#if CONFIG_MMC_DEBUG
+    if (!err)
+        mmc_dump_card(dev);
+#endif
+
 #if CONFIG_MMC_RPMB
     if (!err)
         rpmb_mmc_setup_dev(dev);
@@ -621,6 +629,11 @@ int mmc_attach_card(struct mmc_dev *dev, void *da_card) {
     dev->rca = card->rca ? card->rca : MMC_RCA_DEFAULT;
 
     err = mmc_init_attached(dev, MMC_INIT_ATTACH);
+
+#if CONFIG_MMC_DEBUG
+    if (!err)
+        mmc_dump_card(dev);
+#endif
 
 #if CONFIG_MMC_RPMB
     if (!err)

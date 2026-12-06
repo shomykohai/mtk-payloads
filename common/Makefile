@@ -11,6 +11,7 @@ $(call arch_only,CRYPTO_SSR,arm64)
 deps-CRYPTO_KDF := CRYPTO_TZCC
 deps-CRYPTO_SEJ := CRYPTO TIMER
 deps-MMC        := TIMER
+deps-MMC_DEBUG  := MMC
 deps-MMC_RPMB   := MMC RPMB CRYPTO
 
 timer-apxgpt := common/drivers/timer/apxgpt.c

@@ -243,4 +243,9 @@ int mmc_write_blocks(struct mmc_dev *dev, u32 blk, const void *buf, u32 count);
 int mmc_rpmb_write_frames(struct mmc_dev *dev, const u8 *frames, u32 count, bool reliable);
 int mmc_rpmb_read_frames(struct mmc_dev *dev, u8 *frames, u32 count);
 
+#if CONFIG_MMC_DEBUG
+void mmc_dump_card(struct mmc_dev *dev);
+void msdc_dump_regs(struct mmc_dev *dev);
+#endif
+
 #endif /* MMC_H */
