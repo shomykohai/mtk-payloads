@@ -20,6 +20,9 @@ name      := $(PAYLOAD)
 binsuffix :=
 # default opt level for src files
 opt       := -O2
+
+# Optimisation profiles.
+opt_speed := -O3
 # linker script
 ldscript  :=
 # includes
