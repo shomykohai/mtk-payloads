@@ -15,14 +15,14 @@ void rpmb_set_backend(const struct rpmb_backend *be) {
 }
 
 u8 *rpmb_get_key(u32 part) {
-    if (part > MAX_RPMB_PARTS)
+    if (part >= MAX_RPMB_PARTS)
         part = 0;
 
     return g_key[part];
 }
 
 void rpmb_set_key(u32 part, const u8 *key) {
-    if (part > MAX_RPMB_PARTS)
+    if (part >= MAX_RPMB_PARTS)
         part = 0;
 
     memcpy(g_key[part], key, RPMB_KEY_SZ);
@@ -31,7 +31,7 @@ void rpmb_set_key(u32 part, const u8 *key) {
 bool rpmb_is_initialized(u32 part) {
     if (!g_be || !g_be->init) return false;
 
-    if (part > MAX_RPMB_PARTS)
+    if (part >= MAX_RPMB_PARTS)
         part = 0;
 
     return g_be->is_initialized ? g_be->is_initialized(part) : false;
@@ -40,7 +40,7 @@ bool rpmb_is_initialized(u32 part) {
 int rpmb_init(u32 part) {
     if (!g_be || !g_be->init) return -1;
 
-    if (part > MAX_RPMB_PARTS)
+    if (part >= MAX_RPMB_PARTS)
         part = 0;
 
     return g_be->init(part, g_key[part]);
@@ -59,7 +59,7 @@ int rpmb_read_blocks(u32 part, u32 address, u32 blocks, u8 *data) {
 int rpmb_write(u32 part, u32 address, u8 *data) {
     if (!g_be || !g_be->write_frame) return -1;
 
-    if (part > MAX_RPMB_PARTS)
+    if (part >= MAX_RPMB_PARTS)
         part = 0;
 
     return g_be->write_frame(part, address, data, g_key[part]);
@@ -68,7 +68,7 @@ int rpmb_write(u32 part, u32 address, u8 *data) {
 int rpmb_write_blocks(u32 part, u32 address, u32 blocks, u8 *data) {
     if (!g_be || !g_be->write_blocks) return -1;
 
-    if (part > MAX_RPMB_PARTS)
+    if (part >= MAX_RPMB_PARTS)
         part = 0;
 
     return g_be->write_blocks(part, address, blocks, data, g_key[part]);
@@ -77,7 +77,7 @@ int rpmb_write_blocks(u32 part, u32 address, u32 blocks, u8 *data) {
 int rpmb_program_key(u32 part) {
     if (!g_be || !g_be->program_key) return -1;
 
-    if (part > MAX_RPMB_PARTS)
+    if (part >= MAX_RPMB_PARTS)
         part = 0;
 
     return g_be->program_key(part, g_key[part]);
