@@ -145,8 +145,10 @@ $(OBJDIR)/autoconf.h: FORCE
 	@mkdir -p $(@D)
 	$(Q)for kv in $(pairs); do k=$${kv%%=*}; v=$${kv#*=}; case "$$v" in \
 	      y) echo "#define $$k 1" ;; n|"") ;; \
-	      *) echo "#define $${k}_$$(echo "$$v" | tr 'a-z-' 'A-Z_') 1"; \
-	         echo "#define $${k}_STR \"$$v\"" ;; esac; done > $@.tmp
+	      0x*|0X*) echo "#define $$k $$v" ;; \
+	      *[!0-9]*) echo "#define $${k}_$$(echo "$$v" | tr 'a-z-' 'A-Z_') 1"; \
+	         echo "#define $${k}_STR \"$$v\"" ;; \
+	      *) echo "#define $$k $$v" ;; esac; done > $@.tmp
 	$(Q)echo '#define PAYLOAD_VERSION "$(PAYLOAD_VERSION)"' >> $@.tmp
 	$(Q)cmp -s $@.tmp $@ || mv -f $@.tmp $@
 	$(Q)rm -f $@.tmp
