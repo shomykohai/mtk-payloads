@@ -9,6 +9,7 @@
 #include <lib/crypto/rotate-bits.h>
 #include <lib/crypto/xor.h>
 #include <crypto/sej.h>
+#include "sej_regs.h"
 
 #define ERR_SEC_CYPHER_KEY_INVALID 0xC0020032
 #define ERR_SEC_CYPHER_DATA_UNALIGNED 0xC0020033
@@ -86,20 +87,25 @@ const u8 DEFAULT_SEED[32] = {
     0x38, 0x37, 0x34, 0x42, 0x33, 0x36, 0x42, 0x32,
 };
 
-volatile uptr hacc_base = 0x1000A000;
+#define SEJ_DEFAULT_BASE ((uptr)0x1000A000)
 
-void set_sej_base(uptr base_addr) {
-    hacc_base = base_addr;
+#ifndef CONFIG_SEJ_BASE
+#define CONFIG_SEJ_BASE SEJ_DEFAULT_BASE
+#endif
+
+volatile uptr hacc_base = CONFIG_SEJ_BASE;
+
+void sej_set_base(uptr base) {
+    hacc_base = base;
 }
 
-uptr get_sej_base(void) {
+uptr sej_get_base(void) {
     return hacc_base;
 }
 
 
-void sej_init(uptr base_addr) {
+void sej_init(void) {
     AES_IV iv;
-    set_sej_base(base_addr);
 
     /* Clear Engine */
     u32 acon2_settings = readl(SEJ_ACON2);

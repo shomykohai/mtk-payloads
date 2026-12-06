@@ -6,6 +6,7 @@
 #include <types.h>
 #include <mmio.h>
 #include <crypto/sej.h>
+#include "sej_regs.h"
 #include <drivers/timer.h>
 
 void sej_aes_kdf(bool hrk256) {

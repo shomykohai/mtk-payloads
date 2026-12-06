@@ -4,6 +4,7 @@
  */
 
 #include <crypto/sej.h>
+#include <crypto/sej/sej_regs.h>
 #include <drivers/timer.h>
 #include <mmio.h>
 #include <lib/debug.h>
@@ -111,11 +112,11 @@ void sej_udelay(u32 us) {
 #ifdef CONFIG_TIMER_IMPL_SEJ
 
 void timer_set_base(uptr base) {
-    set_sej_base(base);
+    sej_set_base(base);
 }
 
 uptr timer_get_base(void) {
-    return get_sej_base();
+    return sej_get_base();
 }
 
 void timer_init(bool start) {

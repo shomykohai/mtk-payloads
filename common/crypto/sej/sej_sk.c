@@ -6,6 +6,7 @@
 #include <string.h>
 #include <types.h>
 #include <crypto/sej.h>
+#include "sej_regs.h"
 #include <mmio.h>
 
 #define ERR_SEC_CYPHER_KEY_INVALID 0xC0020032
