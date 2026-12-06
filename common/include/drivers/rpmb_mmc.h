@@ -6,8 +6,8 @@
 #ifndef RPMB_MMC_H
 #define RPMB_MMC_H
 
-#include <security/rpmb.h>
-#include <storage/mmc/mmc.h>
+#include <drivers/rpmb.h>
+#include <drivers/mmc.h>
 
 int rpmb_mmc_setup(void *(*mmc_get_card)(int id));
 int rpmb_mmc_setup_dev(struct mmc_dev *dev);

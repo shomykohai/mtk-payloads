@@ -3,7 +3,7 @@
  * SPDX-FileCopyrightText: 2026 Shomy
  */
 
-#include <security/rpmb.h>
+#include <drivers/rpmb.h>
 
 extern void *memcpy(void *dst, const void *src, unsigned long n);
 

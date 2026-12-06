@@ -6,7 +6,7 @@
 #include <types.h>
 #include <mmio.h>
 #include <crypto/sej.h>
-#include <drivers/sgpt.h>
+#include <drivers/timer/sgpt.h>
 
 void sej_aes_kdf(bool hrk256) {
     u32 aconk2_settings = 0;

@@ -4,7 +4,7 @@
  */
 
 #include <stdint.h>
-#include <storage/mmc/mmc.h>
+#include <drivers/mmc.h>
 #include <mmio.h>
 #include <lib/libc.h>
 #include <lib/debug.h>

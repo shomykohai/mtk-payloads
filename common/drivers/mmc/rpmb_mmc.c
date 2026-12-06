@@ -6,13 +6,13 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
-#include <storage/mmc/rpmb_mmc.h>
-#include <storage/mmc/mmc.h>
-#include <security/rpmb.h>
+#include <drivers/rpmb_mmc.h>
+#include <drivers/mmc.h>
+#include <drivers/rpmb.h>
 #include <lib/crypto/hmac-sha256.h>
 #include <lib/crypto/sha256.h>
 #include <lib/libc.h>
-#include <storage/mmc/mmc.h>
+#include <drivers/mmc.h>
 #include <lib/debug.h>
 
 #define RPMB_FRAME_SZ   512

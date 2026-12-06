@@ -19,7 +19,7 @@ srcs-$(CONFIG_CRYPTO_KDF) += common/crypto/key_derive.c
 srcs-$(CONFIG_CRYPTO_SEJ) += common/crypto/sej/sej.c
 srcs-$(CONFIG_CRYPTO_SEJ) += common/crypto/sej/sej_hk.c
 srcs-$(CONFIG_CRYPTO_SEJ) += common/crypto/sej/sej_sk.c
-srcs-$(CONFIG_CRYPTO_SEJ) += common/drivers/sgpt/sgpt.c
+srcs-$(CONFIG_CRYPTO_SEJ) += common/drivers/timer/sgpt.c
 
 $(call arch_only,CRYPTO_SSR,arm64)
 srcs-$(CONFIG_CRYPTO_SSR) += common/crypto/ssr/top.c
@@ -28,19 +28,19 @@ srcs-$(CONFIG_CRYPTO_SSR) += common/crypto/ssr/pka.c
 srcs-$(CONFIG_CRYPTO_SSR) += common/crypto/ssr/ccc.c
 srcs-$(CONFIG_CRYPTO_SSR) += common/crypto/ssr/ssr.c
 
-srcs-$(CONFIG_MMC) += common/storage/mmc/mmc.c
+srcs-$(CONFIG_MMC) += common/drivers/mmc/mmc.c
 
-srcs-$(CONFIG_RPMB) += common/security/rpmb.c
+srcs-$(CONFIG_RPMB) += common/drivers/rpmb/rpmb.c
 
-srcs-$(CONFIG_MMC_RPMB) += common/storage/mmc/rpmb_mmc.c
+srcs-$(CONFIG_MMC_RPMB) += common/drivers/mmc/rpmb_mmc.c
 
 srcs-$(CONFIG_XML) += common/lib/xml.c
 srcs-$(CONFIG_XML) += common/lib/yxml.c
 
 cflags-common/lib/crypto/hmac-sha256.c += -O3
 cflags-common/lib/crypto/sha256.c      += -O3
-cflags-common/security/rpmb.c          += -O3
-cflags-common/storage/mmc/mmc.c        += -O3
-cflags-common/storage/mmc/rpmb_mmc.c   += -O3
+cflags-common/drivers/rpmb/rpmb.c      += -O3
+cflags-common/drivers/mmc/mmc.c        += -O3
+cflags-common/drivers/mmc/rpmb_mmc.c   += -O3
 cflags-common/lib/xml.c                += -O3
 cflags-common/lib/yxml.c               += -O3

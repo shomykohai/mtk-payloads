@@ -9,7 +9,7 @@
 #include <lib/crypto/rotate-bits.h>
 #include <lib/crypto/xor.h>
 #include <crypto/sej.h>
-#include <drivers/sgpt.h>
+#include <drivers/timer/sgpt.h>
 
 #define ERR_SEC_CYPHER_KEY_INVALID 0xC0020032
 #define ERR_SEC_CYPHER_DATA_UNALIGNED 0xC0020033
