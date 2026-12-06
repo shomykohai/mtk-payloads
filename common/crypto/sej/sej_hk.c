@@ -6,7 +6,7 @@
 #include <types.h>
 #include <mmio.h>
 #include <crypto/sej.h>
-#include <drivers/timer/sgpt.h>
+#include <drivers/timer.h>
 
 void sej_aes_kdf(bool hrk256) {
     u32 aconk2_settings = 0;
@@ -21,11 +21,11 @@ void sej_aes_kdf(bool hrk256) {
     /* Start KDF */
     writel(readl(SEJ_ACON2) | SEJ_AES_KDF_START, SEJ_ACON2);
 
-    u32 timeout = sej_gpt1_time2tick_us(500);
-    u32 start = sej_gpt1_get_tick();
+    u32 timeout = timer_time2tick_us(500);
+    u32 start = timer_get_tick();
 
     while (!(readl_relaxed(SEJ_ACON2) & SEJ_KDF_RDY)) {
-        if (sej_gpt1_timeout_tick(start, timeout))
+        if (timer_timeout_tick(start, timeout))
             return;
     }
 

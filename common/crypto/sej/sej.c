@@ -9,7 +9,6 @@
 #include <lib/crypto/rotate-bits.h>
 #include <lib/crypto/xor.h>
 #include <crypto/sej.h>
-#include <drivers/timer/sgpt.h>
 
 #define ERR_SEC_CYPHER_KEY_INVALID 0xC0020032
 #define ERR_SEC_CYPHER_DATA_UNALIGNED 0xC0020033
@@ -116,9 +115,6 @@ void sej_init(uptr base_addr) {
     g_sej_ctx.blk_sz = AES_BLK_SZ;
     g_sej_ctx.use_custom_iv = false;
     g_sej_ctx.legacy = false;
-
-    /* Init Secure GPT timer for style points */
-    sej_gpt1_init(true);
 }
 
 

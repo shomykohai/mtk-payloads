@@ -4,6 +4,7 @@
  */
 
 #include <crypto/sej.h>
+#include <drivers/timer.h>
 #include <mmio.h>
 #include <lib/debug.h>
 
@@ -27,29 +28,20 @@
 
 
 static void sej_gpt1_stop(void) {
-    writel(0, SEJ_SGPT_CON); // Disable
-    writel(2, SEJ_SGPT_CON); // Clear
+    writel_relaxed(0, SEJ_SGPT_CON); // Disable
+    writel_relaxed(2, SEJ_SGPT_CON); // Clear
 }
 
 static void sej_gpt1_start(void) {
-    writel(GPT_CLK_SYS | GPT_CLK_DIV1, SEJ_SGPT_CLK);
-    writel(GPT_EN | GPT_FREERUN, SEJ_SGPT_CON);
+    writel_relaxed(GPT_CLK_SYS | GPT_CLK_DIV1, SEJ_SGPT_CLK);
+    writel_relaxed(GPT_EN | GPT_FREERUN, SEJ_SGPT_CON);
 }
-
-
 
 void sej_gpt1_init(bool start) {
     sej_gpt1_stop();
 
     if (start)
         sej_gpt1_start();
-    //writel(0, SEJ_SGPT_CON); // Disable
-    //writel(2, SEJ_SGPT_CON); // Clear
-    //
-    //writel(0, SEJ_SGPT_CLK);
-    //
-    //writel(0x30, SEJ_SGPT_CON);
-    //writel(0x31, SEJ_SGPT_CON);
 }
 
 u32 sej_gpt1_get_tick(void)
@@ -115,3 +107,58 @@ void sej_mdelay(u32 ms) {
 void sej_udelay(u32 us) {
     sej_gpt1_busy_wait_us(us);
 }
+
+#ifdef CONFIG_TIMER_IMPL_SEJ
+
+void timer_set_base(uptr base) {
+    set_sej_base(base);
+}
+
+uptr timer_get_base(void) {
+    return get_sej_base();
+}
+
+void timer_init(bool start) {
+    sej_gpt1_init(start);
+}
+
+u32 timer_get_tick(void) {
+    return sej_gpt1_get_tick();
+}
+
+bool timer_timeout_tick(u32 start_tick, u32 timeout_tick) {
+    return sej_gpt1_timeout_tick(start_tick, timeout_tick);
+}
+
+u32 timer_tick2time_us(u32 tick) {
+    return sej_gpt1_tick2time_us(tick);
+}
+
+u32 timer_tick2time_ms(u32 tick) {
+    return sej_gpt1_tick2time_ms(tick);
+}
+
+u32 timer_time2tick_us(u32 time_us) {
+    return sej_gpt1_time2tick_us(time_us);
+}
+
+u32 timer_time2tick_ms(u32 time_ms) {
+    return sej_gpt1_time2tick_ms(time_ms);
+}
+
+void timer_busy_wait_us(u32 time_us) {
+    sej_gpt1_busy_wait_us(time_us);
+}
+
+void timer_busy_wait_ms(u32 time_ms) {
+    sej_gpt1_busy_wait_ms(time_ms);
+}
+
+void mdelay(u32 time_ms) {
+    sej_gpt1_busy_wait_ms(time_ms);
+}
+
+void udelay(u32 time_us) {
+    sej_gpt1_busy_wait_us(time_us);
+}
+#endif
