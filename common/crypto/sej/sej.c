@@ -6,8 +6,8 @@
 #include <string.h>
 #include <types.h>
 #include <mmio.h>
-#include <crypto/rotate-bits.h>
-#include <crypto/xor.h>
+#include <lib/crypto/rotate-bits.h>
+#include <lib/crypto/xor.h>
 #include <security/sej.h>
 #include <drivers/sgpt.h>
 

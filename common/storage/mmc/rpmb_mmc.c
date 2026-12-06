@@ -9,11 +9,11 @@
 #include <storage/mmc/rpmb_mmc.h>
 #include <storage/mmc/mmc.h>
 #include <security/rpmb.h>
-#include <crypto/hmac-sha256.h>
-#include <crypto/sha256.h>
-#include <libc.h>
+#include <lib/crypto/hmac-sha256.h>
+#include <lib/crypto/sha256.h>
+#include <lib/libc.h>
 #include <storage/mmc/mmc.h>
-#include <debug.h>
+#include <lib/debug.h>
 
 #define RPMB_FRAME_SZ   512
 #define RPMB_DATA_BEG   228

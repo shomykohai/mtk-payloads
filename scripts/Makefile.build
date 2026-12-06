@@ -83,7 +83,7 @@ CFLAGS := -std=gnu99 -Wall -Wextra \
           -fno-strict-aliasing -fno-builtin \
           -fno-omit-frame-pointer -fno-pic -fno-pie \
           -MMD -MP \
-          -Icommon/include $(incdirs) \
+          -Icommon/include -Icommon $(incdirs) \
           -include $(OBJDIR)/autoconf.h \
           $(optflags) $(opt) $(archflags) $(cflags-y)
 
@@ -91,7 +91,7 @@ ifeq ($(asflags_full),y)
 ASFLAGS := $(CFLAGS)
 else
 asflags ?= $(archflags)
-ASFLAGS := $(asflags) -Icommon/include $(incdirs)
+ASFLAGS := $(asflags) -Icommon/include -Icommon $(incdirs)
 endif
 
 LDFLAGS := -nodefaultlibs -nostdlib \

@@ -3,11 +3,11 @@
  * SPDX-FileCopyrightText: 2026 Shomy
  */
 
-#include <yxml.h>
+#include <lib/yxml.h>
 #include <stdarg.h>
-#include <libc.h>
+#include <lib/libc.h>
 #include <types.h>
-#include <xml.h>
+#include <lib/xml.h>
 
 #ifdef XML_ALLOC
 // Todo: Make this less bad.

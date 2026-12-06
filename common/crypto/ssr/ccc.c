@@ -6,7 +6,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <stdbool.h>
-#include <libc.h>
+#include <lib/libc.h>
 #include <crypto/ssr/top.h>
 #include <crypto/ssr/registers.h>
 #include <crypto/ssr/ccc.h>

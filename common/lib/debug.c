@@ -3,16 +3,16 @@
  * SPDX-FileCopyrightText: 2026 Shomy
  */
 
-#include "include/nanoprintf.h"
+#include <lib/nanoprintf.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <inttypes.h>
 #include <drivers/uart.h>
-#include <libc.h>
+#include <lib/libc.h>
 
 #define NANOPRINTF_IMPLEMENTATION
 
-#include <debug.h>
+#include <lib/debug.h>
 #include <mmio.h>
 
 static printf_putc_cb cb_table[PRINTF_MAX_CALLBACKS];

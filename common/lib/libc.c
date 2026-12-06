@@ -21,7 +21,7 @@
  * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-#include <libc.h>
+#include <lib/libc.h>
 #include <stdarg.h>
 
 typedef struct {

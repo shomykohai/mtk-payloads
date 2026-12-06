@@ -6,8 +6,8 @@
 #include <stdint.h>
 #include <storage/mmc/mmc.h>
 #include <mmio.h>
-#include <libc.h>
-#include <debug.h>
+#include <lib/libc.h>
+#include <lib/debug.h>
 #include <stddef.h>
 
 #define REG(dev, off)   ((uintptr_t)(dev)->base + (off))

@@ -1,5 +1,5 @@
-srcs-y += common/debug.c
-srcs-y += common/libc.c
+srcs-y += common/lib/debug.c
+srcs-y += common/lib/libc.c
 
 srcs-$(CONFIG_UART) += common/drivers/uart/uart.c
 
@@ -7,9 +7,9 @@ deps-CRYPTO_KDF := CRYPTO_TZCC
 deps-CRYPTO_SEJ := CRYPTO
 deps-MMC_RPMB   := MMC RPMB
 
-srcs-$(CONFIG_CRYPTO) += common/crypto/xor.c
-srcs-$(CONFIG_CRYPTO) += common/crypto/hmac-sha256.c
-srcs-$(CONFIG_CRYPTO) += common/crypto/sha256.c
+srcs-$(CONFIG_CRYPTO) += common/lib/crypto/xor.c
+srcs-$(CONFIG_CRYPTO) += common/lib/crypto/hmac-sha256.c
+srcs-$(CONFIG_CRYPTO) += common/lib/crypto/sha256.c
 
 srcs-$(CONFIG_CRYPTO_TZCC) += common/crypto/tzcc.c
 srcs-$(CONFIG_CRYPTO_TZCC) += common/crypto/sbrom/sbrom.c
@@ -34,13 +34,13 @@ srcs-$(CONFIG_RPMB) += common/security/rpmb.c
 
 srcs-$(CONFIG_MMC_RPMB) += common/storage/mmc/rpmb_mmc.c
 
-srcs-$(CONFIG_XML) += common/xml.c
-srcs-$(CONFIG_XML) += common/yxml.c
+srcs-$(CONFIG_XML) += common/lib/xml.c
+srcs-$(CONFIG_XML) += common/lib/yxml.c
 
-cflags-common/crypto/hmac-sha256.c    += -O3
-cflags-common/crypto/sha256.c         += -O3
-cflags-common/security/rpmb.c         += -O3
-cflags-common/storage/mmc/mmc.c       += -O3
-cflags-common/storage/mmc/rpmb_mmc.c  += -O3
-cflags-common/xml.c                   += -O3
-cflags-common/yxml.c                  += -O3
+cflags-common/lib/crypto/hmac-sha256.c += -O3
+cflags-common/lib/crypto/sha256.c      += -O3
+cflags-common/security/rpmb.c          += -O3
+cflags-common/storage/mmc/mmc.c        += -O3
+cflags-common/storage/mmc/rpmb_mmc.c   += -O3
+cflags-common/lib/xml.c                += -O3
+cflags-common/lib/yxml.c               += -O3

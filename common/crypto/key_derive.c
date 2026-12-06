@@ -4,10 +4,10 @@
  */
 
 #include <types.h>
-#include <libc.h>
+#include <lib/libc.h>
 #include <crypto/tzcc.h>
 #include <crypto/key_derive.h>
-#include <debug.h>
+#include <lib/debug.h>
 
 #if defined(__aarch64__) && defined(CONFIG_CRYPTO_SSR)
 

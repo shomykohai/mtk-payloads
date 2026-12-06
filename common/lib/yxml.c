@@ -24,7 +24,7 @@
   SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 */
 
-#include <yxml.h>
+#include <lib/yxml.h>
 #include <string.h>
 
 #ifndef YXML_UNUSED

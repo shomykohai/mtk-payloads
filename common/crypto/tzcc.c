@@ -4,7 +4,7 @@
  */
 
 #include <stdint.h>
-#include <libc.h>
+#include <lib/libc.h>
 #include <crypto/tzcc.h>
 #include <crypto/key_derive.h>
 

@@ -5,7 +5,7 @@
 
 #include <security/sej.h>
 #include <mmio.h>
-#include <debug.h>
+#include <lib/debug.h>
 
 #define GPT_CLK_SYS           (0)
 #define GPT_CLK_RTC           (1)

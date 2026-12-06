@@ -2,8 +2,8 @@
 2010-06-11 : Igor Pavlov : Public domain
 This code is based on public domain code from Wei Dai's Crypto++ library. */
 
-#include <crypto/rotate-bits.h>
-#include <crypto/sha256.h>
+#include <lib/crypto/rotate-bits.h>
+#include <lib/crypto/sha256.h>
 
 /* define it for speed optimization */
 #define _SHA256_UNROLL

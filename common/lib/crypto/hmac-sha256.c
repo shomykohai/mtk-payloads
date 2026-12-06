@@ -5,8 +5,8 @@
  * Distributed under terms of the MIT license.
  */
 
-#include <crypto/hmac-sha256.h>
-#include<crypto/sha256.h>
+#include <lib/crypto/hmac-sha256.h>
+#include <lib/crypto/sha256.h>
 // #include "apicheck/apicheck.h"
 
 /*

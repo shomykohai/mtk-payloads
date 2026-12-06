@@ -7,8 +7,8 @@
 #define DA_XML_XML_H
 
 #include <types.h>
-#include <libc.h>
-#include <yxml.h>
+#include <lib/libc.h>
+#include <lib/yxml.h>
 
 #define XML_VALUE_SLOTS 8
 #define XML_VALUE_SIZE  512

@@ -6,7 +6,7 @@
 #include <crypto/sbrom/sbrom.h>
 #include <stdint.h>
 #include <stddef.h>
-#include <libc.h>
+#include <lib/libc.h>
 #include <mmio.h>
 
 static inline void sb_write(volatile uint32_t *base, uint32_t offset, uint32_t value) {
