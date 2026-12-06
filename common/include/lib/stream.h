@@ -8,6 +8,8 @@
 #include <stdint.h>
 #include <stddef.h>
 
+/* The first call is at offset 0; one call with length 0 and data NULL ends the
+   stream on every exit, so a callback can release what it took on the first. */
 typedef int (*data_stream_cb)(uint64_t offset, uint8_t *data, uint32_t length, void *ctx);
 
 typedef struct {
