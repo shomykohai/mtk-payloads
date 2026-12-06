@@ -291,12 +291,18 @@ static uidiv_result_t uidiv(u32 num, u32 dem)
     return ans;
 }
 
-u32 __aeabi_uidiv(u32 num, u32 dem)
+#ifdef __arm__
+#define AEABI_KEEP __attribute__((used))
+#else
+#define AEABI_KEEP
+#endif
+
+AEABI_KEEP u32 __aeabi_uidiv(u32 num, u32 dem)
 {
     return uidiv(num, dem).quo;
 }
 
-u64 __aeabi_uidivmod(u32 num, u32 dem)
+AEABI_KEEP u64 __aeabi_uidivmod(u32 num, u32 dem)
 {
     uidiv_result_t res = uidiv(num, dem);
     return ((u64)res.rem << 32) | res.quo;

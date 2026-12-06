@@ -23,6 +23,7 @@ opt       := -O2
 
 # Optimisation profiles.
 opt_speed := -O3
+opt_copy  := -O3 -funroll-loops
 # linker script
 ldscript  :=
 # includes

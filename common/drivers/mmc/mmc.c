@@ -3,554 +3,629 @@
  * SPDX-FileCopyrightText: 2026 Shomy
  */
 
-#include <stdint.h>
+#include <types.h>
 #include <drivers/mmc.h>
 #include <mmio.h>
+#include <drivers/timer.h>
 #include <lib/libc.h>
 #include <lib/debug.h>
-#include <stddef.h>
+#if CONFIG_MMC_RPMB
+#include <drivers/rpmb_mmc.h>
+#endif
 
-#define REG(dev, off)   ((uintptr_t)(dev)->base + (off))
+/* I bricked my EXT_CSD too much */
+#define DEFAULT_PART_CFG \
+    (EXT_CSD_BOOT_ACK | FIELD_PREP(EXT_CSD_BOOT_PART, MMC_PART_BOOT0) | MMC_PART_USER)
 
-#define bswap16 __builtin_bswap16
-#define bswap32 __builtin_bswap32
+#define MMC_RCA_DEFAULT 1
 
-// I bricked my EXT_CSD too much
-#define DEFAULT_PART_CFG 0x48
+#define MMC_CKDIV_IDENT  0xFF
+#define MMC_CKDIV_HS     2
+#define MMC_CKDIV_LEGACY 4
 
-void mmc_hw_reset(struct mmc_dev *dev) {
-    uint32_t val;
+#define MMC_OP_COND_TRIES    1000
+#define MMC_OP_COND_RETRY_MS 1
 
-    /* Flush FIFO */
-    setbits_32(REG(dev, MSDC_FIFOCS), MSDC_FIFOCS_CLR);
-    readl_poll_timeout(REG(dev, MSDC_FIFOCS), val,
-                       !(val & MSDC_FIFOCS_CLR), 100000);
+#define MMC_READY_TRIES    5000
+#define MMC_READY_RETRY_MS 1
 
-    /* Clear all pending interrupts */
-    writel_relaxed(readl_relaxed(REG(dev, MSDC_INT)), REG(dev, MSDC_INT));
+/* Attach only, to find base from DA card struct*/
+#define MMC_HOST_SCAN_WORDS 64
+
+static int mmc_read_data(struct mmc_dev *dev, u32 opcode, u32 arg, u32 dtype, void *buf, u32 sz) {
+    bool dma = dev->xfer_mode != MMC_XFER_PIO && msdc_dma_usable(dev, buf, sz);
+    int err;
+
+    if (dma && msdc_dma_setup(dev, buf, sz, MMC_READ))
+        dma = false;
+
+    if (!dma)
+        msdc_use_fifo(dev);
+
+    err = msdc_cmd(dev, opcode, arg, MMC_RSP_R1, dtype, false, NULL);
+    if (err != MMC_ERR_NONE) {
+        if (dma)
+            msdc_dma_cancel(dev);
+        else
+            msdc_restore_mode(dev);
+
+        return err;
+    }
+
+    if (dma)
+        return msdc_dma_finish(dev, buf, sz, MMC_READ);
+
+    err = msdc_pio_read(dev, buf, sz);
+    msdc_restore_mode(dev);
+
+    return err;
 }
 
-int mmc_cmd(struct mmc_dev *dev, uint32_t opcode, uint32_t arg, uint32_t resp, int dtype, int rw, uint32_t *resp_out) {
-    uint32_t val, rawcmd, mask, ints;
+static int mmc_write_data(struct mmc_dev *dev, u32 opcode, u32 arg, u32 dtype, const void *buf,
+                          u32 sz) {
+    bool dma = dev->xfer_mode != MMC_XFER_PIO && msdc_dma_usable(dev, buf, sz);
+    int err;
 
-    /* Wait for controller to be idle */
-    if (readl_poll_timeout(REG(dev, SDC_STS), val,
-                           !(val & SDC_STS_SDCBUSY), 1000000)) {
-        printf("[MMC] cmd%u: SDC busy timeout\n", opcode);
-        mmc_hw_reset(dev);
-        return -1;
+    if (dma && msdc_dma_setup(dev, buf, sz, MMC_WRITE))
+        dma = false;
+
+    if (!dma)
+        msdc_use_fifo(dev);
+
+    err = msdc_cmd(dev, opcode, arg, MMC_RSP_R1, dtype, true, NULL);
+    if (err != MMC_ERR_NONE) {
+        if (dma)
+            msdc_dma_cancel(dev);
+        else
+            msdc_restore_mode(dev);
+
+        return err;
     }
 
-    rawcmd = opcode | ((resp & 0x7) << 7);
+    if (dma)
+        return msdc_dma_finish(dev, NULL, sz, MMC_WRITE);
 
-    if (dtype) {
-        rawcmd |= ((uint32_t)(dtype & 3) << 11);
-        rawcmd |= (0x200u << 16);
-        if (rw)
-            rawcmd |= (1u << 13);
-    }
+    err = msdc_pio_write(dev, buf, sz);
+    msdc_restore_mode(dev);
 
-    writel_relaxed(readl_relaxed(REG(dev, MSDC_INT)), REG(dev, MSDC_INT));
-    writel_relaxed(arg, REG(dev, SDC_ARG));
-    wmb();
-    writel_relaxed(rawcmd, REG(dev, SDC_CMD));
-
-    mask = MSDC_INT_CMDRDY | MSDC_INT_CMDTMO | MSDC_INT_RSPCRCERR;
-    if (readl_poll_timeout(REG(dev, MSDC_INT), ints,
-                           (ints & mask), 1000000)) {
-        printf("[MMC] cmd%u: completion timeout\n", opcode);
-        mmc_hw_reset(dev);
-        return -1;
-    }
-    writel_relaxed(ints & mask, REG(dev, MSDC_INT));
-
-    if (ints & (MSDC_INT_CMDTMO | MSDC_INT_RSPCRCERR)) {
-        printf("[MMC] cmd%u: error (ints=0x%08x)\n", opcode, ints);
-        mmc_hw_reset(dev);
-        return -1;
-    }
-
-    if (resp_out)
-        *resp_out = readl_relaxed(REG(dev, SDC_RESP0));
-
-    return 0;
+    return err;
 }
 
-int mmc_pio_read(struct mmc_dev *dev, uint8_t *buf, uint32_t sz) {
-    uint32_t *p = (uint32_t *)buf;
-    uint32_t left = sz;
-    uint32_t timeout = 1000000;
-
-    while (timeout--) {
-        uint32_t ints = readl_relaxed(REG(dev, MSDC_INT));
-
-        if (ints & (MSDC_INT_DATTMO | MSDC_INT_DATCRCERR)) {
-            printf("[MMC] %s: data error (ints=0x%08x)\n", __func__, ints);
-            mmc_hw_reset(dev);
-            return -1;
-        }
-
-        uint32_t cnt = (readl_relaxed(REG(dev, MSDC_FIFOCS))
-                        & MSDC_FIFOCS_RXCNT);
-
-        uint32_t c = (cnt < left ? cnt : left) >> 2;
-        if (c > 0) {
-            volatile uint32_t *rx_reg = (volatile uint32_t *)REG(dev, MSDC_RXDATA);
-            uint32_t n = c << 2;
-            while (c >= 16) {
-                p[0] = *rx_reg;
-                p[1] = *rx_reg;
-                p[2] = *rx_reg;
-                p[3] = *rx_reg;
-                p[4] = *rx_reg;
-                p[5] = *rx_reg;
-                p[6] = *rx_reg;
-                p[7] = *rx_reg;
-                p[8] = *rx_reg;
-                p[9] = *rx_reg;
-                p[10] = *rx_reg;
-                p[11] = *rx_reg;
-                p[12] = *rx_reg;
-                p[13] = *rx_reg;
-                p[14] = *rx_reg;
-                p[15] = *rx_reg;
-                p += 16;
-                c -= 16;
-            }
-            while (c >= 8) {
-                p[0] = *rx_reg;
-                p[1] = *rx_reg;
-                p[2] = *rx_reg;
-                p[3] = *rx_reg;
-                p[4] = *rx_reg;
-                p[5] = *rx_reg;
-                p[6] = *rx_reg;
-                p[7] = *rx_reg;
-                p += 8;
-                c -= 8;
-            }
-            while (c > 0) {
-                *p++ = *rx_reg;
-                c--;
-            }
-            left -= n;
-            timeout = 1000000;
-        }
-
-        if (!left)
-            break;
-
-        if ((ints & MSDC_INT_XFER_COMPL) && (readl_relaxed(REG(dev, MSDC_FIFOCS)) & MSDC_FIFOCS_RXCNT) < 4)
-            break;
-    }
-
-    if (timeout == 0) {
-        printf("[MMC] %s: timeout\n", __func__);
-        mmc_hw_reset(dev);
-        return -1;
-    }
-
-    uint32_t val;
-    if (readl_poll_timeout(REG(dev, MSDC_INT), val,
-                           (val & MSDC_INT_XFER_COMPL), 1000000)) {
-        printf("[MMC] %s: XFER_COMPL timeout\n", __func__);
-        mmc_hw_reset(dev);
-        return -1;
-    }
-    writel_relaxed(MSDC_INT_XFER_COMPL, REG(dev, MSDC_INT));
-
-    if (left > 0) {
-        printf("[MMC] %s: early end (left=%u)\n", __func__, left);
-        return -1;
-    }
-
-    return 0;
+int mmc_go_idle(struct mmc_dev *dev) {
+    return msdc_cmd(dev, MMC_GO_IDLE_STATE, 0, MMC_RSP_NONE, SDC_DTYP_NONE, false, NULL);
 }
 
-int mmc_pio_write(struct mmc_dev *dev, const uint8_t *buf, uint32_t sz) {
-    const uint32_t *p = (const uint32_t *)buf;
-    uint32_t left = sz;
-    uint32_t timeout = 1000000;
-
-    while (left > 0 && timeout--) {
-        uint32_t ints = readl_relaxed(REG(dev, MSDC_INT));
-
-        if (ints & (MSDC_INT_DATTMO | MSDC_INT_DATCRCERR)) {
-            printf("[MMC] %s: data error (ints=0x%08x)\n", __func__, ints);
-            mmc_hw_reset(dev);
-            return -1;
-        }
-
-        uint32_t tx_cnt = (readl_relaxed(REG(dev, MSDC_FIFOCS))
-                           & MSDC_FIFOCS_TXCNT) >> 16;
-
-        if (tx_cnt == 0) {
-            uint32_t n = (left < MMC_FIFO_SZ ? left : MMC_FIFO_SZ) & ~3u;
-            uint32_t c = n >> 2;
-            volatile uint32_t *tx_reg = (volatile uint32_t *)REG(dev, MSDC_TXDATA);
-            while (c >= 16) {
-                *tx_reg = p[0];
-                *tx_reg = p[1];
-                *tx_reg = p[2];
-                *tx_reg = p[3];
-                *tx_reg = p[4];
-                *tx_reg = p[5];
-                *tx_reg = p[6];
-                *tx_reg = p[7];
-                *tx_reg = p[8];
-                *tx_reg = p[9];
-                *tx_reg = p[10];
-                *tx_reg = p[11];
-                *tx_reg = p[12];
-                *tx_reg = p[13];
-                *tx_reg = p[14];
-                *tx_reg = p[15];
-                p += 16;
-                c -= 16;
-            }
-            while (c >= 8) {
-                *tx_reg = p[0];
-                *tx_reg = p[1];
-                *tx_reg = p[2];
-                *tx_reg = p[3];
-                *tx_reg = p[4];
-                *tx_reg = p[5];
-                *tx_reg = p[6];
-                *tx_reg = p[7];
-                p += 8;
-                c -= 8;
-            }
-            while (c > 0) {
-                *tx_reg = *p++;
-                c--;
-            }
-            left -= n;
-            timeout = 1000000;
-        }
-    }
-
-    if (timeout == 0) {
-        printf("[MMC] %s: timeout\n", __func__);
-        mmc_hw_reset(dev);
-        return -1;
-    }
-
-    uint32_t val;
-    if (readl_poll_timeout(REG(dev, MSDC_INT), val,
-                           (val & MSDC_INT_XFER_COMPL), 1000000)) {
-        printf("[MMC] %s: XFER_COMPL timeout\n", __func__);
-        mmc_hw_reset(dev);
-        return -1;
-    }
-    writel_relaxed(MSDC_INT_XFER_COMPL, REG(dev, MSDC_INT));
-    return 0;
+int mmc_send_op_cond(struct mmc_dev *dev, u32 ocr, u32 *rocr) {
+    return msdc_cmd(dev, MMC_SEND_OP_COND, ocr, MMC_RSP_R3, SDC_DTYP_NONE, false, rocr);
 }
 
-int mmc_send_status(struct mmc_dev *dev, uint32_t *status) {
-    return mmc_cmd(dev, MMC_SEND_STATUS, (uint32_t)dev->rca << 16, MMC_RSP_R1, 0, 0, status);
+int mmc_all_send_cid(struct mmc_dev *dev, u32 *cid) {
+    return msdc_cmd(dev, MMC_ALL_SEND_CID, 0, MMC_RSP_R2, SDC_DTYP_NONE, false, cid);
 }
 
-int mmc_wait_ready(struct mmc_dev *dev) {
-    for (int i = 0; i < 100000; i++) {
-        uint32_t status;
-        if (mmc_send_status(dev, &status))
-            return -1;
-        uint32_t state = (status & R1_CURRENT_STATE_MASK) >> R1_CURRENT_STATE_SHIFT;
-        if (state == R1_STATE_TRAN)
-            return 0;
-    }
-    printf("[MMC] %s: timeout\n", __func__);
-    return -1;
+int mmc_set_relative_addr(struct mmc_dev *dev, u32 rca) {
+    int err;
+
+    err = msdc_cmd(dev, MMC_SET_RELATIVE_ADDR, rca << 16, MMC_RSP_R1, SDC_DTYP_NONE, false, NULL);
+    if (err != MMC_ERR_NONE)
+        return err;
+
+    dev->rca = rca;
+
+    return MMC_ERR_NONE;
 }
 
-int mmc_switch(struct mmc_dev *dev, uint8_t index, uint8_t value) {
-    uint32_t arg = MMC_SWITCH_ARG(index, value);
+int mmc_switch(struct mmc_dev *dev, u8 index, u8 value) {
+    u32 arg = MMC_SWITCH_ARG(index, value);
+    int err;
 
-    if (mmc_cmd(dev, MMC_SWITCH, arg, MMC_RSP_R1B, 0, 0, NULL))
-        return -1;
+    err = msdc_cmd(dev, MMC_SWITCH, arg, MMC_RSP_R1B, SDC_DTYP_NONE, false, NULL);
+    if (err != MMC_ERR_NONE)
+        return err;
 
     return mmc_wait_ready(dev);
 }
 
-int mmc_switch_part(struct mmc_dev *dev, uint8_t part) {
+int mmc_select_card(struct mmc_dev *dev, u32 rca) {
+    /* If RCA is 0, we get no reply back */
+    u32 resp = rca ? MMC_RSP_R1B : MMC_RSP_NONE;
 
-    uint8_t cur_cfg = dev->ext_csd ? dev->ext_csd[EXT_CSD_PART_CONFIG] : DEFAULT_PART_CFG;
-    uint8_t new_cfg = (cur_cfg & EXT_CSD_PART_BOOT_MASK) | (part & EXT_CSD_PART_ACCESS_MASK);
-
-    if (cur_cfg == new_cfg)
-        return 0;
-
-    int ret = mmc_switch(dev, EXT_CSD_PART_CONFIG, new_cfg);
-    if (ret == 0 && dev->ext_csd)
-        dev->ext_csd[EXT_CSD_PART_CONFIG] = new_cfg;
-
-    return ret;
+    return msdc_cmd(dev, MMC_SELECT_CARD, rca << 16, resp, SDC_DTYP_NONE, false, NULL);
 }
 
-int mmc_read_block(struct mmc_dev *dev, uint32_t blk, void *buf) {
-    writel_relaxed(1, REG(dev, SDC_BLK_NUM));
+int mmc_send_ext_csd(struct mmc_dev *dev) {
+    u8 *ext_csd = dev->ext_csd_local;
+    u32 sectors;
+    int err;
 
-    if (mmc_cmd(dev, MMC_READ_SINGLE_BLOCK, blk,
-                MMC_RSP_R1, 1, 0, NULL))
-        return -1;
+    msdc_write32(dev, SDC_BLK_NUM, 1);
 
-    return mmc_pio_read(dev, (uint8_t *)buf, MMC_BLOCK_SZ);
+    err = mmc_read_data(dev, MMC_SEND_EXT_CSD, 0, SDC_DTYP_SINGLE, ext_csd, MMC_BLOCK_SZ);
+    if (err != MMC_ERR_NONE)
+        return err;
+
+    memcpy(&sectors, &ext_csd[EXT_CSD_SEC_CNT], sizeof(sectors));
+    dev->sectors = le32_to_cpu(sectors);
+
+    return MMC_ERR_NONE;
 }
 
-int mmc_write_block(struct mmc_dev *dev, uint32_t blk, const void *buf) {
-    writel_relaxed(1, REG(dev, SDC_BLK_NUM));
+static int mmc_send_in_standby(struct mmc_dev *dev, u32 opcode, u32 *resp) {
+    u32 status;
+    u32 state;
+    int err;
 
-    if (mmc_cmd(dev, MMC_WRITE_BLOCK, blk, MMC_RSP_R1, 1, 1, NULL))
-        return -1;
+    err = mmc_send_status(dev, &status);
+    if (err != MMC_ERR_NONE)
+        return err;
 
-    return mmc_pio_write(dev, (const uint8_t *)buf, MMC_BLOCK_SZ);
+    state = R1_STATE(status);
+
+    if (state == R1_STATE_STBY)
+        return msdc_cmd(dev, opcode, dev->rca << 16, MMC_RSP_R2, SDC_DTYP_NONE, false, resp);
+
+    if (state != R1_STATE_TRAN) {
+        printf("[MMC] cmd%u bad state state=%u\n", opcode, state);
+        return MMC_ERR_INVALID;
+    }
+
+    err = mmc_select_card(dev, 0);
+    if (err != MMC_ERR_NONE)
+        return err;
+
+    err = msdc_cmd(dev, opcode, dev->rca << 16, MMC_RSP_R2, SDC_DTYP_NONE, false, resp);
+
+    if (mmc_select_card(dev, dev->rca) || mmc_wait_ready(dev))
+        err = MMC_ERR_BUSY;
+
+    return err;
 }
 
-int mmc_read_blocks(struct mmc_dev *dev, uint32_t blk, void *buf, uint32_t count) {
+int mmc_send_csd(struct mmc_dev *dev, u32 *csd) {
+    return mmc_send_in_standby(dev, MMC_SEND_CSD, csd);
+}
+
+int mmc_send_cid(struct mmc_dev *dev, u32 *cid) {
+    return mmc_send_in_standby(dev, MMC_SEND_CID, cid);
+}
+
+int mmc_send_status(struct mmc_dev *dev, u32 *status) {
+    return msdc_cmd(dev, MMC_SEND_STATUS, dev->rca << 16, MMC_RSP_R1, SDC_DTYP_NONE, false, status);
+}
+
+int mmc_set_blocklen(struct mmc_dev *dev, u32 len) {
+    int err;
+
+    err = msdc_cmd(dev, MMC_SET_BLOCKLEN, len, MMC_RSP_R1, SDC_DTYP_NONE, false, NULL);
+    if (err != MMC_ERR_NONE)
+        return err;
+
+    dev->blklen = len;
+
+    return MMC_ERR_NONE;
+}
+
+int mmc_set_block_count(struct mmc_dev *dev, u32 blocks, bool reliable) {
+    u32 arg = blocks;
+
+    if (reliable)
+        arg |= CMD23_RELIABLE_WRITE;
+
+    msdc_write32(dev, SDC_BLK_NUM, blocks);
+
+    return msdc_cmd(dev, MMC_SET_BLOCK_COUNT, arg, MMC_RSP_R1, SDC_DTYP_NONE, false, NULL);
+}
+
+int mmc_wait_ready(struct mmc_dev *dev) {
+    u32 status = 0;
+    int err;
+
+    for (int i = 0; i < MMC_READY_TRIES; i++) {
+        err = mmc_send_status(dev, &status);
+        if (err != MMC_ERR_NONE)
+            return err;
+
+        if (R1_STATE(status) == R1_STATE_TRAN)
+            return MMC_ERR_NONE;
+
+        mdelay(MMC_READY_RETRY_MS);
+    }
+
+    printf("[MMC] card not ready state=%u\n", R1_STATE(status));
+
+    return MMC_ERR_TIMEOUT;
+}
+
+u8 mmc_get_part(struct mmc_dev *dev) {
+    u8 cfg = dev->ext_csd ? dev->ext_csd[EXT_CSD_PART_CONFIG] : DEFAULT_PART_CFG;
+
+    return cfg & EXT_CSD_PART_ACCESS;
+}
+
+int mmc_switch_part(struct mmc_dev *dev, u8 part) {
+    u8 cur  = dev->ext_csd ? dev->ext_csd[EXT_CSD_PART_CONFIG] : DEFAULT_PART_CFG;
+    u8 want = (cur & ~EXT_CSD_PART_ACCESS) | (part & EXT_CSD_PART_ACCESS);
+    int err;
+
+    if (cur == want)
+        return MMC_ERR_NONE;
+
+    err = mmc_switch(dev, EXT_CSD_PART_CONFIG, want);
+
+    if (!err && dev->ext_csd)
+        dev->ext_csd[EXT_CSD_PART_CONFIG] = want;
+
+    return err;
+}
+
+int mmc_read_block(struct mmc_dev *dev, u32 blk, void *buf) {
+    msdc_write32(dev, SDC_BLK_NUM, 1);
+
+    return mmc_read_data(dev, MMC_READ_SINGLE_BLOCK, blk, SDC_DTYP_SINGLE, buf, MMC_BLOCK_SZ);
+}
+
+int mmc_write_block(struct mmc_dev *dev, u32 blk, const void *buf) {
+    int err;
+
+    msdc_write32(dev, SDC_BLK_NUM, 1);
+
+    err = mmc_write_data(dev, MMC_WRITE_BLOCK, blk, SDC_DTYP_SINGLE, buf, MMC_BLOCK_SZ);
+    if (err != MMC_ERR_NONE)
+        return err;
+
+    return mmc_wait_ready(dev);
+}
+
+int mmc_read_blocks(struct mmc_dev *dev, u32 blk, void *buf, u32 count) {
+    u32 sz = MMC_BLOCK_SZ * count;
+    int err;
+
     if (count == 0)
-        return 0;
+        return MMC_ERR_NONE;
 
     if (count == 1)
         return mmc_read_block(dev, blk, buf);
 
-    writel_relaxed(count, REG(dev, SDC_BLK_NUM));
-    if (mmc_cmd(dev, MMC_SET_BLOCK_COUNT, count, MMC_RSP_R1, 0, 0, NULL))
-        return -1;
+    err = mmc_set_block_count(dev, count, false);
+    if (err != MMC_ERR_NONE)
+        return err;
 
-    writel_relaxed(count, REG(dev, SDC_BLK_NUM));
-    if (mmc_cmd(dev, MMC_READ_MULTIPLE_BLOCK, blk, MMC_RSP_R1, 2, 0, NULL))
-        return -1;
+    msdc_write32(dev, SDC_BLK_NUM, count);
 
-    return mmc_pio_read(dev, (uint8_t *)buf, MMC_BLOCK_SZ * count);
+    return mmc_read_data(dev, MMC_READ_MULTIPLE_BLOCK, blk, SDC_DTYP_MULTI, buf, sz);
 }
 
-int mmc_write_blocks(struct mmc_dev *dev, uint32_t blk, const void *buf, uint32_t count) {
+int mmc_write_blocks(struct mmc_dev *dev, u32 blk, const void *buf, u32 count) {
+    u32 sz = MMC_BLOCK_SZ * count;
+    int err;
+
     if (count == 0)
-        return 0;
+        return MMC_ERR_NONE;
 
     if (count == 1)
         return mmc_write_block(dev, blk, buf);
 
-    writel_relaxed(count, REG(dev, SDC_BLK_NUM));
-    if (mmc_cmd(dev, MMC_SET_BLOCK_COUNT, count, MMC_RSP_R1, 0, 0, NULL))
-        return -1;
+    err = mmc_set_block_count(dev, count, false);
+    if (err != MMC_ERR_NONE)
+        return err;
 
-    writel_relaxed(count, REG(dev, SDC_BLK_NUM));
-    if (mmc_cmd(dev, MMC_WRITE_MULTIPLE_BLOCK, blk, MMC_RSP_R1, 2, 1, NULL))
-        return -1;
+    msdc_write32(dev, SDC_BLK_NUM, count);
 
-    int ret = mmc_pio_write(dev, (const uint8_t *)buf, MMC_BLOCK_SZ * count);
-    if (ret)
-        return ret;
+    err = mmc_write_data(dev, MMC_WRITE_MULTIPLE_BLOCK, blk, SDC_DTYP_MULTI, buf, sz);
+    if (err != MMC_ERR_NONE)
+        return err;
 
     return mmc_wait_ready(dev);
 }
 
-int mmc_rpmb_send(struct mmc_dev *dev, uint8_t *frame, uint16_t blks, int type, int is_req) {
-    uint32_t cmd23_arg = (uint32_t)blks;
-    uint32_t xfer_sz   = MMC_BLOCK_SZ * (uint32_t)blks;
+int mmc_rpmb_write_frames(struct mmc_dev *dev, const u8 *frames, u32 count, bool reliable) {
+    u32 sz = MMC_BLOCK_SZ * count;
+    int err;
 
-    if (is_req && (type == RPMB_WRITE_DATA || type == RPMB_PROGRAM_KEY))
-        cmd23_arg |= CMD23_RELIABLE_WRITE;
+    err = mmc_set_block_count(dev, count, reliable);
+    if (err != MMC_ERR_NONE)
+        return err;
 
-    writel_relaxed((uint32_t)blks, REG(dev, SDC_BLK_NUM));
-    if (mmc_cmd(dev, MMC_SET_BLOCK_COUNT, cmd23_arg, MMC_RSP_R1, 0, 0, NULL))
-        return -1;
+    msdc_write32(dev, SDC_BLK_NUM, count);
 
-    writel_relaxed((uint32_t)blks, REG(dev, SDC_BLK_NUM));
-
-    if (is_req) {
-        if (mmc_cmd(dev, MMC_WRITE_MULTIPLE_BLOCK, 0, MMC_RSP_R1, 2, 1, NULL))
-            return -1;
-
-        return mmc_pio_write(dev, frame, xfer_sz);
-    } else {
-        if (mmc_cmd(dev, MMC_READ_MULTIPLE_BLOCK, 0, MMC_RSP_R1, 2, 0, NULL))
-            return -1;
-
-        return mmc_pio_read(dev, frame, xfer_sz);
-    }
+    return mmc_write_data(dev, MMC_WRITE_MULTIPLE_BLOCK, 0, SDC_DTYP_MULTI, frames, sz);
 }
 
-void mmc_dev_setup(struct mmc_dev *dev, uintptr_t base, uint32_t rca, const uint8_t *ext_csd) {
-    memset(dev, 0, sizeof(*dev));
+int mmc_rpmb_read_frames(struct mmc_dev *dev, u8 *frames, u32 count) {
+    u32 sz = MMC_BLOCK_SZ * count;
+    int err;
 
-    dev->base     = base;
-    dev->rca      = rca;
-    dev->attached = true;
+    err = mmc_set_block_count(dev, count, false);
+    if (err != MMC_ERR_NONE)
+        return err;
 
-    if (ext_csd) {
-        dev->ext_csd = (uint8_t *)ext_csd;
-    } else {
-        dev->ext_csd = dev->ext_csd_local;
+    msdc_write32(dev, SDC_BLK_NUM, count);
 
-        if (mmc_read_ext_csd(dev, dev->ext_csd_local) == 0) {
-            printf("[MMC] EXT_CSD read OK, part_cfg=0x%02x\n",
-                   dev->ext_csd_local[EXT_CSD_PART_CONFIG]);
-        } else {
-            printf("[MMC] EXT_CSD read failed\n");
-            dev->ext_csd = NULL;
+    return mmc_read_data(dev, MMC_READ_MULTIPLE_BLOCK, 0, SDC_DTYP_MULTI, frames, sz);
+}
+
+static uptr mmc_find_base(void *da_host) {
+    u32 *words = da_host;
+
+    if (!words)
+        return 0;
+
+    for (int i = 0; i < MMC_HOST_SCAN_WORDS; i++) {
+        u32 top = words[i] & 0xFF000000u;
+
+        if (top == 0x11000000u || top == 0xC1000000u) {
+            printf("[MMC] base 0x%08x\n", words[i]);
+            return words[i];
         }
     }
-}
-
-uintptr_t find_mmc_base(void *host) {
-    uint32_t *ptr = (uint32_t *)host;
-    if (!ptr) return 0;
-
-    for (int i = 0; i < 64; i++) {
-        uint32_t val = ptr[i];
-        if ((val & 0xFF000000) == 0x11000000) {
-            return val;
-        }
-    }
-    return 0;
-}
-
-int mmc_dev_from_card(struct mmc_dev *dev, void *in_card) {
-    if (!in_card) {
-        printf("[MMC] %s: NULL card pointer\n", __func__);
-        return -1;
-    }
-
-    struct mmc_card *card = (struct mmc_card *)in_card;
-    uintptr_t base = 0;
-    uint32_t rca   = 1;
-
-    if (card->rca)
-        rca = card->rca;
-
-    base = find_mmc_base(card->host);
-
-    if (!base) {
-        printf("[MMC] %s: could not determine MSDC base\n", __func__);
-        return -1;
-    }
-
-    memset(dev, 0, sizeof(*dev));
-    dev->base     = base;
-    dev->rca      = rca;
-    dev->attached = true;
-
-
-    dev->ext_csd = (uint8_t *)card->raw_ext_csd;
 
     return 0;
 }
 
-int mmc_read_ext_csd(struct mmc_dev *dev, uint8_t *ext_csd) {
-    writel_relaxed(1, REG(dev, SDC_BLK_NUM));
+void mmc_dev_copy(struct mmc_dev *dst, const struct mmc_dev *src) {
+    memcpy(dst, src, sizeof(*dst));
 
-    if (mmc_cmd(dev, MMC_SEND_EXT_CSD, 0, MMC_RSP_R1, 1, 0, NULL))
-        return -1;
-
-    return mmc_pio_read(dev, ext_csd, MMC_BLOCK_SZ);
+    dst->ext_csd = src->ext_csd == src->ext_csd_local ? dst->ext_csd_local : NULL;
 }
 
-int mmc_dev_init(struct mmc_dev *dev, uintptr_t base) {
-    int ret;
-    uint32_t val;
-
+static void mmc_set_defaults(struct mmc_dev *dev, uptr base) {
     memset(dev, 0, sizeof(*dev));
-    dev->base     = base;
-    dev->rca      = 1;
-    dev->attached = false;
-    dev->ext_csd  = dev->ext_csd_local;
 
-    printf("[MMC] %s: base=0x%08x\n", __func__, (unsigned int)base);
+    dev->base    = base;
+    dev->rca     = MMC_RCA_DEFAULT;
+    dev->blklen  = MMC_BLOCK_SZ;
+    dev->ext_csd = dev->ext_csd_local;
+}
 
-    /* Set SD/MMC mode, PIO mode */
-    val = readl_relaxed(REG(dev, MSDC_CFG));
-    val |= MSDC_CFG_MODE | MSDC_CFG_PIO;
-    writel_relaxed(val, REG(dev, MSDC_CFG));
+static int mmc_load_ext_csd(struct mmc_dev *dev, u32 flags) {
+    u8 *ext_csd = dev->ext_csd_local;
+    int err;
 
-    /* Disable boot mode */
-    clrbits_32(REG(dev, EMMC_CFG0), EMMC_CFG0_BOOTSUPP);
-
-    /* Reset + clear FIFO */
-    mmc_hw_reset(dev);
-
-    /* Wait for clock stable */
-    readl_poll_timeout(REG(dev, MSDC_CFG), val, (val & MSDC_CFG_CKSTB), 100000);
-
-    /* Let it think!! */
-    for (volatile int d = 0; d < 50000; d++);
-
-    ret = mmc_cmd(dev, MMC_GO_IDLE_STATE, 0, MMC_RSP_NONE, 0, 0, NULL);
-    if (ret) {
-        printf("[MMC] %s: GO_IDLE failed (%d)\n", __func__, ret);
-        return ret;
+    if (flags & MMC_INIT_NO_EXT_CSD) {
+        dev->ext_csd = NULL;
+        return MMC_ERR_NONE;
     }
 
-    printf("[MMC] %s: GO_IDLE ok\n", __func__);
+    memset(ext_csd, 0, sizeof(dev->ext_csd_local));
 
-    uint32_t ocr = 0, rocr = 0;
-    ret = mmc_cmd(dev, MMC_SEND_OP_COND, 0, MMC_RSP_R3, 0, 0, &ocr);
-    if (ret) {
-        printf("[MMC] %s: SEND_OP_COND probe failed (%d)\n", __func__, ret);
-        return ret;
+    err = mmc_send_ext_csd(dev);
+    if (err != MMC_ERR_NONE) {
+        printf("[MMC] ext_csd read failed, using default part_config 0x%02x\n", DEFAULT_PART_CFG);
+        dev->ext_csd = NULL;
+        return err;
     }
 
-    printf("[MMC] %s: OCR=0x%08x\n", __func__, ocr);
+    printf("[MMC] ext_csd rev=%u sectors=%u part_config=0x%02x rpmb=%u KiB\n", ext_csd[EXT_CSD_REV],
+           dev->sectors, ext_csd[EXT_CSD_PART_CONFIG], ext_csd[EXT_CSD_RPMB_SIZE_MULT] * 128);
 
-    uint32_t host_ocr = (ocr & 0x00FF8000) | (1u << 30);
+    return MMC_ERR_NONE;
+}
 
-    for (int i = 0; i < 200; i++) {
-        ret = mmc_cmd(dev, MMC_SEND_OP_COND, host_ocr, MMC_RSP_R3, 0, 0, &rocr);
-        if (ret)
-            return ret;
+static int mmc_init_attached(struct mmc_dev *dev, u32 flags) {
+    dev->attached = true;
+
+    msdc_probe_state(dev);
+    mmc_load_ext_csd(dev, flags);
+
+    return MMC_ERR_NONE;
+}
+
+static int mmc_identify(struct mmc_dev *dev) {
+    u32 cid[4];
+    u32 csd[4];
+    u32 ocr  = 0;
+    u32 rocr = 0;
+    int err;
+
+    err = mmc_go_idle(dev);
+    if (err != MMC_ERR_NONE)
+        return err;
+
+    mdelay(2);
+
+    err = mmc_go_idle(dev);
+    if (err != MMC_ERR_NONE)
+        return err;
+
+    mdelay(2);
+
+    err = mmc_send_op_cond(dev, 0, &ocr);
+    if (err != MMC_ERR_NONE)
+        return err;
+
+    printf("[MMC] card OCR 0x%08x\n", ocr);
+
+    for (int i = 0; i < MMC_OP_COND_TRIES; i++) {
+        u32 arg = (ocr & MMC_OCR_VOLTAGE_MASK) | MMC_OCR_ACCESS_SECTOR;
+
+        err = mmc_send_op_cond(dev, arg, &rocr);
+        if (err != MMC_ERR_NONE)
+            return err;
+
         if (rocr & MMC_CARD_BUSY)
             break;
-        for (volatile int d = 0; d < 10000; d++);
+
+        mdelay(MMC_OP_COND_RETRY_MS);
     }
 
     if (!(rocr & MMC_CARD_BUSY)) {
-        printf("[MMC] %s: card did not become ready\n", __func__);
-        return -1;
-    }
-    printf("[MMC] %s: card ready, OCR=0x%08x\n", __func__, rocr);
-
-    ret = mmc_cmd(dev, MMC_ALL_SEND_CID, 0, MMC_RSP_R2, 0, 0, NULL);
-    if (ret) {
-        printf("[MMC] %s: ALL_SEND_CID failed (%d)\n", __func__, ret);
-        return ret;
-    }
-    printf("[MMC] %s: ALL_SEND_CID ok\n", __func__);
-
-    ret = mmc_cmd(dev, MMC_SET_RELATIVE_ADDR, (uint32_t)dev->rca << 16, MMC_RSP_R1, 0, 0, NULL);
-    if (ret) {
-        printf("[MMC] %s: SET_RELATIVE_ADDR failed (%d)\n", __func__, ret);
-        return ret;
+        printf("[MMC] power up timeout (ocr=0x%08x)\n", rocr);
+        return MMC_ERR_TIMEOUT;
     }
 
-    printf("[MMC] %s: RCA=%u\n", __func__, dev->rca);
+    printf("[MMC] card ready, OCR 0x%08x\n", rocr);
 
-    ret = mmc_cmd(dev, MMC_SELECT_CARD, (uint32_t)dev->rca << 16, MMC_RSP_R1B, 0, 0, NULL);
-    if (ret) {
-        printf("[MMC] %s: SELECT_CARD failed (%d)\n", __func__, ret);
-        return ret;
+    err = mmc_all_send_cid(dev, cid);
+    if (err != MMC_ERR_NONE)
+        return err;
+
+    printf("[MMC] cid %08x%08x%08x%08x\n", cid[0], cid[1], cid[2], cid[3]);
+
+    err = mmc_set_relative_addr(dev, MMC_RCA_DEFAULT);
+    if (err != MMC_ERR_NONE)
+        return err;
+
+    err = mmc_send_csd(dev, csd);
+    if (err != MMC_ERR_NONE)
+        return err;
+
+    printf("[MMC] csd %08x%08x%08x%08x\n", csd[0], csd[1], csd[2], csd[3]);
+
+    return mmc_select_card(dev, dev->rca);
+}
+
+static int mmc_switch_bus_width(struct mmc_dev *dev, u8 width) {
+    u8 value;
+
+    switch (width) {
+        case 8:
+            value = EXT_CSD_BUS_WIDTH_8;
+            break;
+        case 4:
+            value = EXT_CSD_BUS_WIDTH_4;
+            break;
+        default:
+            value = EXT_CSD_BUS_WIDTH_1;
+            break;
     }
 
-    printf("[MMC] %s: card selected\n", __func__);
+    if (width < dev->bus_width)
+        msdc_set_bus_width(dev, width);
 
-    ret = mmc_cmd(dev, MMC_SET_BLOCKLEN, MMC_BLOCK_SZ, MMC_RSP_R1, 0, 0, NULL);
-    if (ret)
-        printf("[MMC] %s: SET_BLOCKLEN warning (%d)\n", __func__, ret);
+    if (mmc_switch(dev, EXT_CSD_BUS_WIDTH, value))
+        return MMC_ERR_INVALID;
 
-    memset(dev->ext_csd_local, 0, sizeof(dev->ext_csd_local));
-    ret = mmc_read_ext_csd(dev, dev->ext_csd_local);
-    if (ret) {
-        printf("[MMC] %s: READ_EXT_CSD failed (%d), continuing\n", __func__, ret);
-        dev->ext_csd = NULL;
-    } else {
-        printf("[MMC] %s: EXT_CSD rev=%u, sectors=%u, "
-               "part_cfg=0x%02x, rpmb_mult=%u\n", __func__,
-               dev->ext_csd_local[EXT_CSD_REV],
-               *(uint32_t *)&dev->ext_csd_local[EXT_CSD_SEC_CNT],
-               dev->ext_csd_local[EXT_CSD_PART_CONFIG],
-               dev->ext_csd_local[EXT_CSD_RPMB_SIZE_MULT]);
+    msdc_set_bus_width(dev, width);
+
+    return MMC_ERR_NONE;
+}
+
+static bool mmc_select_hs(struct mmc_dev *dev) {
+    if (!(dev->ext_csd[EXT_CSD_DEVICE_TYPE] & EXT_CSD_HS_52))
+        return false;
+
+    if (mmc_switch(dev, EXT_CSD_HS_TIMING, EXT_CSD_TIMING_HS)) {
+        printf("[MMC] the card did not switch to high speed.\n");
+        return false;
     }
 
-    printf("[MMC] %s: complete\n", __func__);
-    return 0;
+    return true;
+}
+
+static bool mmc_compare_ext_csds(struct mmc_dev *dev, u8 rev, u32 sectors) {
+    if (mmc_send_ext_csd(dev))
+        return false;
+
+    return dev->ext_csd_local[EXT_CSD_REV] == rev && dev->sectors == sectors;
+}
+
+static void mmc_select_bus_width(struct mmc_dev *dev) {
+    static const u8 widths[] = { 8, 4 };
+
+    u32 sectors = dev->sectors;
+    u8 rev      = dev->ext_csd[EXT_CSD_REV];
+
+    for (u32 i = 0; i < ARRAY_SIZE(widths); i++) {
+        if (mmc_switch_bus_width(dev, widths[i]))
+            continue;
+
+        if (mmc_compare_ext_csds(dev, rev, sectors))
+            return;
+
+        printf("[MMC] the %u bit bus read back wrong, trying smaller\n", widths[i]);
+    }
+
+    mmc_switch_bus_width(dev, 1);
+    mmc_send_ext_csd(dev);
+}
+
+static int mmc_init_full(struct mmc_dev *dev, u32 flags) {
+    bool high_speed = false;
+    u32 saved_clk;
+    u32 ckdiv;
+    int err;
+
+    msdc_init(dev);
+
+    saved_clk = msdc_read32(dev, MSDC_CFG) & MSDC_CFG_CLK_MASK;
+    msdc_set_clk(dev, FIELD_PREP(MSDC_CFG_CKDIV, MMC_CKDIV_IDENT));
+
+    /* the card wants 74 clock cycles of idle before the first command */
+    mdelay(5);
+
+    err = mmc_identify(dev);
+    if (err != MMC_ERR_NONE) {
+        printf("[MMC] identify failed\n");
+        msdc_set_clk(dev, saved_clk);
+        return err;
+    }
+
+    mmc_load_ext_csd(dev, flags);
+
+    if (dev->ext_csd) {
+        high_speed = mmc_select_hs(dev);
+        mmc_select_bus_width(dev);
+    }
+
+    if (mmc_set_blocklen(dev, MMC_BLOCK_SZ))
+        printf("[MMC] CMD16 failed, continuing with blklen %u\n", dev->blklen);
+
+    ckdiv = high_speed ? MMC_CKDIV_HS : MMC_CKDIV_LEGACY;
+    msdc_set_clk(dev, FIELD_PREP(MSDC_CFG_CKDIV, ckdiv));
+    msdc_probe_state(dev);
+
+    return MMC_ERR_NONE;
+}
+
+int mmc_init(struct mmc_dev *dev, uptr base, u32 flags) {
+    int err = MMC_ERR_NONE;
+
+    if (!base) {
+        printf("[MMC] no controller base given\n");
+        return MMC_ERR_INVALID;
+    }
+
+    mmc_set_defaults(dev, base);
+
+    if (flags & MMC_INIT_FULL)
+        err = mmc_init_full(dev, flags);
+    else
+        err = mmc_init_attached(dev, flags);
+
+#if CONFIG_MMC_RPMB
+    if (!err)
+        rpmb_mmc_setup_dev(dev);
+#endif
+
+    return err;
+}
+
+int mmc_attach_card(struct mmc_dev *dev, void *da_card) {
+    struct mmc_card *card = da_card;
+    uptr base;
+    int err;
+
+    if (!card) {
+        printf("[MMC] no card structure to attach to\n");
+        return MMC_ERR_INVALID;
+    }
+
+    base = mmc_find_base(card->host);
+
+    if (!base) {
+        printf("[MMC] no base in host structure\n");
+        return MMC_ERR_INVALID;
+    }
+
+    mmc_set_defaults(dev, base);
+    dev->rca = card->rca ? card->rca : MMC_RCA_DEFAULT;
+
+    err = mmc_init_attached(dev, MMC_INIT_ATTACH);
+
+#if CONFIG_MMC_RPMB
+    if (!err)
+        rpmb_mmc_setup_dev(dev);
+#endif
+
+    return err;
 }
