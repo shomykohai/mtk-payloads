@@ -7,13 +7,17 @@
 #include <crypto/tzcc.h>
 #include <crypto/key_derive.h>
 
-static uptr tzcc_base = 0;
+#ifndef CONFIG_TZCC_BASE
+#define CONFIG_TZCC_BASE 0x10210000
+#endif
 
-void set_tzcc_base(uptr base) {
+static uptr tzcc_base = CONFIG_TZCC_BASE;
+
+void tzcc_set_base(uptr base) {
     tzcc_base = base;
 }
 
-uptr get_tzcc_base(void) {
+uptr tzcc_get_base(void) {
     return tzcc_base;
 }
 
