@@ -30,7 +30,7 @@ int sej_do_aes(AES_OPS ops, u8* src, u8* dst, u32 size) {
     /* Set Encryption / Decryption mode, whil keeping the rest */
     writel((readl(SEJ_ACON) & ~1) | (ops & 1), SEJ_ACON);
 
-    SEJ_V3_Run((volatile u32*)src, size, (volatile u32*)dst);
+    sej_v3_run((volatile u32*)src, size, (volatile u32*)dst);
 
     return 0;
 }

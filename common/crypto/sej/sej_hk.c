@@ -47,7 +47,7 @@ void sej_aes_old_bk2c_key(void) {
     writel(SEJ_AES_BK2C, SEJ_ACONK);
 }
 
-void SEJ_V3_init(AES_OPS encrypt, const u32* iv) {
+void sej_v3_init(AES_OPS encrypt, const u32* iv) {
     u32 acon_settings = 0;
 
     /* Keep byte order to LE */
@@ -124,7 +124,7 @@ void SEJ_V3_init(AES_OPS encrypt, const u32* iv) {
     writel(acon_settings, SEJ_ACON);
 }
 
-void SEJ_V3_Run(volatile u32* p_src, u32 length, volatile u32* p_dst) {
+void sej_v3_run(volatile u32* p_src, u32 length, volatile u32* p_dst) {
     u32 processed_bytes = 0;
 
     while (processed_bytes < length) {
@@ -149,7 +149,7 @@ void SEJ_V3_Run(volatile u32* p_src, u32 length, volatile u32* p_dst) {
     }
 }
 
-void SEJ_V3_Terminate(void) {
+void sej_v3_terminate(void) {
     writel(SEJ_AES_CLR, SEJ_ACON2);
     for (u32 i = 0; i < 8; i++){
         writel(0, SEJ_AKEY0 + (4 * i));

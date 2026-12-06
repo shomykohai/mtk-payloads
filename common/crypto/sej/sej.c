@@ -10,6 +10,7 @@
 #include <lib/crypto/xor.h>
 #include <crypto/sej.h>
 #include "sej_regs.h"
+#include <drivers/timer/sgpt.h>
 
 #define ERR_SEC_CYPHER_KEY_INVALID 0xC0020032
 #define ERR_SEC_CYPHER_DATA_UNALIGNED 0xC0020033
@@ -59,7 +60,6 @@ const u32 g_HACC_CFG_3[8] = {
 	0x2684B690, 0xEB67A8BE, 0xA113144C, 0x177B1215,
 	0x168BEE66, 0x1284B684, 0xDF3BCE3A, 0x217F6FA2
 };
-
 
 
 sej_ctx_t g_sej_ctx;
@@ -200,69 +200,39 @@ int sej_set_key(AES_KEY_ID id,AES_KEY_SZ key) {
     return 0;
 }
 
-u32 process_desc(sej_param_t desc) {
-    u32 status = 0;
+int sej_aes(u8 *buf, u8 *out, sej_param_t desc) {
+    int status;
 
-    /* Set AES mode */
     status = sej_set_mode(desc.mode);
+    if (status != 0)
+        return status;
 
-    /* Set Key */
     if (!desc.anti_clone) {
         status = sej_set_key(desc.key_id, desc.key_sz);
+        if (status != 0)
+            return status;
+
+        return sej_do_aes(desc.encrypt, buf, out, desc.length);
     }
 
     g_sej_ctx.legacy = desc.legacy;
 
-    return status;
-}
-
-int sp_sej_enc(u8* buf, u8* out, sej_param_t desc) {
-    int success = 0;
-
-    success = process_desc(desc);
-
-    if (success != 0) {
-        return success;
+    /* Anti-clone mode tweaks the first block with the bootrom IV */
+    if (desc.encrypt == AES_ENC && desc.xor_en) {
+        u32 xor_bytes = (desc.length < AES_BLK_SZ) ? desc.length : AES_BLK_SZ;
+        xor_buf(buf, (const u8 *)g_AC_BOOTROM_IV, xor_bytes, buf);
     }
 
-    if (!desc.anti_clone) {
-        return sej_do_aes(AES_ENC, buf, out, desc.length);
+    sej_v3_init(desc.encrypt, g_AC_BOOTROM_IV);
+    sej_v3_run((volatile u32 *)buf, desc.length, (volatile u32 *)out);
+    sej_v3_terminate();
+
+    if (desc.encrypt == AES_DEC && desc.xor_en) {
+        u32 xor_bytes = (desc.length < AES_BLK_SZ) ? desc.length : AES_BLK_SZ;
+        xor_buf(out, (const u8 *)g_AC_BOOTROM_IV, xor_bytes, out);
     }
 
-    if (desc.xor_en) {
-        u32 xor_bytes = (desc.length < 0x10) ? desc.length : 0x10;
-        xor_buf(buf, (const u8*)g_AC_BOOTROM_IV, xor_bytes, buf);
-    }
-
-    SEJ_V3_init(AES_ENC, (const u32*)g_AC_BOOTROM_IV);
-    SEJ_V3_Run((volatile u32*)buf, desc.length, (volatile u32*)out);
-    SEJ_V3_Terminate();
-    return success;
-}
-
-int sp_sej_dec(u8* buf, u8* out, sej_param_t desc) {
-    int success = 0;
-
-    success = process_desc(desc);
-
-    if (success != 0) {
-        return success;
-    }
-
-    if (!desc.anti_clone) {
-        return sej_do_aes(AES_DEC, buf, out, desc.length);
-    }
-
-    SEJ_V3_init(AES_DEC, (const u32*)g_AC_BOOTROM_IV);
-    SEJ_V3_Run((volatile u32*)buf, desc.length, (volatile u32*)out);
-    SEJ_V3_Terminate();
-
-    if (desc.xor_en) {
-        u32 xor_bytes = (desc.length < 0x10) ? desc.length : 0x10;
-        xor_buf(buf, (const u8*)g_AC_BOOTROM_IV, xor_bytes, out);
-    }
-
-    return success;
+    return 0;
 }
 
 void sej_get_bootmode(u32* bootmode) {

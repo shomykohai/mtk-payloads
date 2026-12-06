@@ -98,17 +98,16 @@ void sej_aes_kdf(bool hrk256);
 void sej_aes_old_bk2c_key(void);
 
 /* HW key */
-void SEJ_V3_init(AES_OPS encrypt, const u32* iv);
-void SEJ_V3_Run(volatile u32* p_src, u32 length, volatile u32* p_dst);
-void SEJ_V3_Terminate(void);
+void sej_v3_init(AES_OPS encrypt, const u32* iv);
+void sej_v3_run(volatile u32* p_src, u32 length, volatile u32* p_dst);
+void sej_v3_terminate(void);
 
 u32 sej_set_mode(AES_MODE mode);
 void sej_secinit_set_magic(void);
 
 void sej_get_bootmode(u32* bootmode);
 
-int sp_sej_enc(u8* buf, u8* out, sej_param_t desc);
-int sp_sej_dec(u8* buf, u8* out, sej_param_t desc);
+int sej_aes(u8* buf, u8* out, sej_param_t desc);
 
 u32 sej_prng(u32* iv, u32* out);
 
