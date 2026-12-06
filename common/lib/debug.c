@@ -56,7 +56,7 @@ static void dispatch_putc(int ch, void *ctx)
 {
     (void)ctx;
     for (int i = 0; i < cb_count; i++)
-        cb_table[i](ch, NULL);
+        cb_table[i](ch);
 }
 
 int printf(const char *fmt, ...)

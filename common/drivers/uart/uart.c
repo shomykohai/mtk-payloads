@@ -7,8 +7,7 @@ void mtk_uart_putc(int ch) {
     *(volatile uint32_t*)(uart_base + UART_THR_OFFSET) = ch;
 }
 
-void uart_putc(int ch, void *ctx) {
-    (void)ctx;
+void uart_putc(int ch) {
     if (ch == '\n') {
         mtk_uart_putc('\r');
     }

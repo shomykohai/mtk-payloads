@@ -22,11 +22,11 @@
 
 /*
  * Maximum number of callbacks that can be registered simultaneously.
- * Increase this value if more sinks are needed.
+ * Increase this value if more callbacks are needed.
  */
 #define PRINTF_MAX_CALLBACKS 8
 
-typedef void (*printf_putc_cb)(int c, void *ctx);
+typedef void (*printf_putc_cb)(int c);
 
 /*
  * Register a callback that will be invoked for every character
