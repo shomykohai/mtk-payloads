@@ -43,6 +43,13 @@ int printf_unregister_cb(printf_putc_cb cb);
 void printf_unregister_all_cbs(void);
 
 int printf(const char *fmt, ...);
+
+#define debug_if(cond, ...)      \
+    do {                         \
+        if (cond)                \
+            printf(__VA_ARGS__); \
+    } while (0)
+
 void hexdump(const void *data, size_t size, uint64_t base_addr);
 void bytes_to_hex(const uint8_t *in, size_t len, char *out);
 int hex_to_bytes(const char *hex, uint8_t *out, size_t out_len);
