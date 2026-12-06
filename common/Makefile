@@ -11,8 +11,8 @@ srcs-$(CONFIG_CRYPTO) += common/lib/crypto/xor.c
 srcs-$(CONFIG_CRYPTO) += common/lib/crypto/hmac-sha256.c
 srcs-$(CONFIG_CRYPTO) += common/lib/crypto/sha256.c
 
-srcs-$(CONFIG_CRYPTO_TZCC) += common/crypto/tzcc.c
-srcs-$(CONFIG_CRYPTO_TZCC) += common/crypto/sbrom/sbrom.c
+srcs-$(CONFIG_CRYPTO_TZCC) += common/crypto/tzcc/tzcc.c
+srcs-$(CONFIG_CRYPTO_TZCC) += common/crypto/tzcc/sbrom/sbrom.c
 
 srcs-$(CONFIG_CRYPTO_KDF) += common/crypto/key_derive.c
 

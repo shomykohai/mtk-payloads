@@ -7,9 +7,9 @@
 #include <stddef.h>
 #include <stdbool.h>
 #include <lib/libc.h>
-#include <crypto/ssr/top.h>
-#include <crypto/ssr/registers.h>
-#include <crypto/ssr/ccc.h>
+#include "top.h"
+#include "registers.h"
+#include "ccc.h"
 
 int ssr_ccc_sha256_compress(ssr_sha256_ctx *ctx, const void *data, size_t len) {
     uintptr_t ccc   = ctx->dma_base_address;

@@ -7,7 +7,7 @@
 #define KEY_DERIVE_H
 
 #include <types.h>
-#include <crypto/sbrom/sbrom.h>
+#include <crypto/tzcc/sbrom/sbrom.h>
 
 typedef enum {
     RPMB_KEY = 0,

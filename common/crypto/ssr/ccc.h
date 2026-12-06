@@ -6,7 +6,7 @@
 #pragma once
 
 #include <stdint.h>
-#include <crypto/ssr/registers.h>
+#include "registers.h"
 
 int ssr_ccc_sha256_init(ssr_sha256_ctx *ctx);
 int ssr_ccc_sha256_process(ssr_sha256_ctx *ctx, uint8_t *in, size_t inlen);

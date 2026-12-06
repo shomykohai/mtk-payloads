@@ -3,8 +3,8 @@
  * SPDX-FileCopyrightText: 2026 Shomy
  */
 
-#include <crypto/ssr/registers.h>
-#include <crypto/ssr/top.h>
+#include "registers.h"
+#include "top.h"
 #include <mmio.h>
 
 static inline int set_bit_mask(uintptr_t addr, uint8_t val, uint32_t mask) {

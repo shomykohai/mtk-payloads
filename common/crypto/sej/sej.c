@@ -8,7 +8,7 @@
 #include <mmio.h>
 #include <lib/crypto/rotate-bits.h>
 #include <lib/crypto/xor.h>
-#include <security/sej.h>
+#include <crypto/sej.h>
 #include <drivers/sgpt.h>
 
 #define ERR_SEC_CYPHER_KEY_INVALID 0xC0020032

@@ -3,7 +3,7 @@
  * SPDX-FileCopyrightText: 2026 Shomy
  */
 
-#include <crypto/sbrom/sbrom.h>
+#include <crypto/tzcc/sbrom/sbrom.h>
 #include <stdint.h>
 #include <stddef.h>
 #include <lib/libc.h>

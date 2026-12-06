@@ -1,6 +1,6 @@
 #pragma once
 
-#include <crypto/sbrom/sbrom.h>
+#include <crypto/tzcc/sbrom/sbrom.h>
 #include <stdint.h>
 
 void set_tzcc_base(uintptr_t base);

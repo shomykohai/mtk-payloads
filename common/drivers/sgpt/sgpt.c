@@ -3,7 +3,7 @@
  * SPDX-FileCopyrightText: 2025-2026 Shomy
  */
 
-#include <security/sej.h>
+#include <crypto/sej.h>
 #include <mmio.h>
 #include <lib/debug.h>
 

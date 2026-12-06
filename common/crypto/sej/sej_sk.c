@@ -5,7 +5,7 @@
 
 #include <string.h>
 #include <types.h>
-#include <security/sej.h>
+#include <crypto/sej.h>
 #include <mmio.h>
 
 #define ERR_SEC_CYPHER_KEY_INVALID 0xC0020032

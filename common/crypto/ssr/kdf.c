@@ -7,8 +7,8 @@
 #include <stddef.h>
 #include <stdbool.h>
 #include <lib/libc.h>
-#include <crypto/ssr/kdf.h>
-#include <crypto/ssr/top.h>
+#include "kdf.h"
+#include "top.h"
 
 
 static void kdf_write_window(uintptr_t dst, const uint8_t *data, uint32_t len, uint32_t words, bool rtl) {

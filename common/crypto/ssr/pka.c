@@ -7,9 +7,9 @@
 #include <stddef.h>
 #include <stdbool.h>
 #include <lib/libc.h>
-#include <crypto/ssr/registers.h>
-#include <crypto/ssr/top.h>
-#include <crypto/ssr/pka.h>
+#include "registers.h"
+#include "top.h"
+#include "pka.h"
 
 const uint32_t ecc_domain_p256[8] = {
     0xd835c65a, 0xe7933aaa, 0x55bdebb3, 0xbc869876,

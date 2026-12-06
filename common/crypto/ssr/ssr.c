@@ -7,11 +7,11 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <lib/libc.h>
-#include <crypto/ssr/registers.h>
-#include <crypto/ssr/top.h>
-#include <crypto/ssr/kdf.h>
-#include <crypto/ssr/pka.h>
-#include <crypto/ssr/ccc.h>
+#include "registers.h"
+#include "top.h"
+#include "kdf.h"
+#include "pka.h"
+#include "ccc.h"
 #include <crypto/ssr/ssr.h>
 
 volatile uintptr_t ssr_base;
