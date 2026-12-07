@@ -4,55 +4,22 @@
  */
 
 #include <types.h>
-#include <libc.h>
-#include <debug.h>
-#include <security/sej.h>
-#include <drivers/uart.h>
+#include <lib/libc.h>
+#include <lib/debug.h>
 #include <logo.h>
 #include <hal.h>
+#include <init.h>
 #include <protocol.h>
 #include <commands.h>
 
-
 extern uint8_t __bss_start[], __bss_end[];
-
-int (* volatile register_device_ctrl)(u32 /*ctrl_code*/, HHANDLE /*handle*/);
-
-__attribute__((used, section(".pointer_table")))
-volatile pointer_table_t PTR_TABLE = {
-    .magic = 0x54525450,
-
-    .uart_base              = 0x00000000,
-    .register_device_ctrl   = 0x00000000,
-    .malloc                 = 0x00000000,
-    .free                   = 0x00000000,
-    .mmc_get_card           = 0x00000000,
-};
-
-u32 init_pointers(void) {
-
-    if (PTR_TABLE.magic != 0x54525450)
-        return 1;
-
-    mtk_uart_set_base(PTR_TABLE.uart_base);
-    register_device_ctrl    = (void *)(uptr)PTR_TABLE.register_device_ctrl;
-    malloc                  = (void *)(uptr)PTR_TABLE.malloc;
-    free                    = (void *)(uptr)PTR_TABLE.free;
-    mmc_get_card            = (void *)(uptr)PTR_TABLE.mmc_get_card;
-
-    return 0;
-}
 
 __attribute__ ((section(".text.main"), used)) int main(void) {
     // Clear BSS or good luck getting static working hehe
     memset(__bss_start, 0, __bss_end - __bss_start);
 
-    if (init_pointers() != 0) {
+    if (platform_init())
         return 1;
-    }
-
-    // Init UART print callback before we print the banner
-    printf_register_cb(uart_putc);
 
     // Banner time!!
     printf(banner);

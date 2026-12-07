@@ -4,10 +4,10 @@
  */
 
 #include <types.h>
-#include <libc.h>
+#include <lib/libc.h>
 #include <protocol.h>
 #include <da.h>
-#include <debug.h>
+#include <lib/debug.h>
 
 #define DA_LOG_BUF_SIZE 512
 
@@ -18,7 +18,6 @@ static int  da_log_pos = 0;
 
 void *(* volatile malloc)(size_t size);;
 void (* volatile free)(void *ptr);
-void *(* volatile mmc_get_card)(int card_id);
 
 static void da_log_flush(void)
 {

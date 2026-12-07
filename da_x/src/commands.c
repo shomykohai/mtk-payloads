@@ -5,15 +5,17 @@
 
 #include <types.h>
 #include <mmio.h>
-#include <libc.h>
-#include <debug.h>
+#include <lib/libc.h>
+#include <lib/debug.h>
 #include <crypto/tzcc.h>
 #include <crypto/key_derive.h>
-#include <security/rpmb.h>
-#include <storage/mmc/rpmb_mmc.h>
-#include <security/sej.h>
+#include <drivers/mmc.h>
+#include <drivers/rpmb.h>
+#include <drivers/rpmb_mmc.h>
+#include <crypto/sej.h>
 #include <hal.h>
 #include <da.h>
+#include <init.h>
 #include <protocol.h>
 
 volatile da_ctx_t g_da_ctx;
@@ -48,17 +50,18 @@ int cmd_setup_da_ctx(com_channel_struct *channel) {
         da_log_register(channel);
     }
 
-    sej_init(g_da_ctx.sej_base);
-    set_tzcc_base(g_da_ctx.tzcc_base);
+    tzcc_set_base(g_da_ctx.tzcc_base);
 
-    printf("SEJ base: 0x%08" PRIx32 "\n", g_da_ctx.sej_base);
     printf("TZCC base: 0x%08" PRIx32 "\n", g_da_ctx.tzcc_base);
     printf("Read packet size: 0x%08" PRIx32 "\n", g_da_ctx.read_packet_size);
     printf("Write packet size: 0x%08" PRIx32 "\n", g_da_ctx.write_packet_size);
 
     if (g_da_ctx.storage == STORAGE_EMMC) {
+        struct mmc_dev dev = {0};
+
         printf("Storage type: eMMC\n");
-        rpmb_mmc_setup(mmc_get_card);
+        if (!PTR_TABLE.msdc_base || mmc_init(&dev, PTR_TABLE.msdc_base, MMC_INIT_ATTACH))
+            g_da_ctx.storage = STORAGE_UNKNOWN;
     } else {
         printf("Unsupported storage type in DA context: %u\n", g_da_ctx.storage);
         g_da_ctx.storage = STORAGE_UNKNOWN;
@@ -301,10 +304,7 @@ int cmd_sej_aes(com_channel_struct *channel) {
     if (status != 0)
         goto out;
 
-    if (params.encrypt)
-        sp_sej_enc(data_buf, data_buf, params);
-    else
-        sp_sej_dec(data_buf, data_buf, params);
+    sej_aes(data_buf, data_buf, params);
 
     status = upload_data(channel, data_buf, params.length, "SEJ AES Result");
 
@@ -386,11 +386,6 @@ int cmd_rpmb_read(com_channel_struct *channel) {
         return STATUS_RPMB_STORAGE_NOT_SUPPORTED;
     }
 
-    if (rpmb_is_initialized(rpmb_part) == false) {
-        printf("RPMB partition %u not initialized!\n", rpmb_part);
-        return STATUS_RPMB_NOT_INIT;
-    }
-
     if (data_len == 0) {
         printf("RPMB read length is invalid (%d bytes)!\n", data_len);
         return STATUS_INVALID_PARAMETERS;
@@ -449,7 +444,7 @@ int cmd_rpmb_write(com_channel_struct *channel) {
     printf("RPMB: Writing 0x%" PRIx32 " bytes to partition %u, starting at sector %u\n", data_len, rpmb_part, sector.start_sector);
 
     struct rpmb_stream_ctx rctx = { .rpmb_part = rpmb_part, .start_sector = sector.start_sector };
-    status = download_data_stream(channel, data_len, 32 * 1024, rpmb_write_stream_cb, &rctx, "RPMB Write");
+    status = download_data_stream(channel, data_len, RPMB_WRITE_CHUNK, rpmb_write_stream_cb, &rctx, "RPMB Write");
 
     if (status == 0) {
         printf("Finished writing RPMB\n");

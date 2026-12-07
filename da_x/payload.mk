@@ -9,6 +9,7 @@ asflags :=
 
 srcs-y := \
 	da_x/src/commands.c \
+	da_x/src/init.c \
 	da_x/src/main.c \
 	da_x/src/protocol.c \
 	$(srcs-y) \

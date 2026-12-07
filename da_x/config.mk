@@ -4,6 +4,8 @@ CONFIG_CRYPTO      := y
 CONFIG_CRYPTO_TZCC := y
 CONFIG_CRYPTO_KDF  := y
 CONFIG_CRYPTO_SEJ  := y
+CONFIG_TIMER       := y
+CONFIG_TIMER_IMPL  := sej
 
 CONFIG_MMC         := y
 CONFIG_RPMB        := y

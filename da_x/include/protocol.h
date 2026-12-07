@@ -8,7 +8,7 @@
 
 #include <hal.h>
 #include <types.h>
-#include <stream.h>
+#include <lib/stream.h>
 
 #define FACILITY_LIBRARY    0x3
 #define FACILITY_EXTENSIONS 0xE
@@ -42,7 +42,6 @@ extern com_channel_struct* g_com_channel;
 
 extern void *(* volatile malloc)(size_t size);
 extern void (* volatile free)(void *ptr);
-extern void *(* volatile mmc_get_card)(int card_id);
 
 void da_log_register(com_channel_struct *channel);
 int download_data(com_channel_struct* channel, u8** dst, u64 size, const char* desc);
