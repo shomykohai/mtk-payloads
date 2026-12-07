@@ -4,11 +4,11 @@
  */
 
 #include <types.h>
-#include <libc.h>
-#include <xml.h>
+#include <lib/libc.h>
+#include <lib/debug.h>
+#include <lib/xml.h>
 #include <heap.h>
 #include <commands.h>
-#include <debug.h>
 
 #define STATUS_OK   0x00000000
 #define STATUS_ERR  0xC0010001

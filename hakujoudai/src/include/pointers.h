@@ -43,7 +43,7 @@ u32 init_pointers(void) {
     if (PTR_TABLE.magic != PTR_TABLE_MAGIC)
         return 1;
 
-    mtk_uart_set_base(PTR_TABLE.uart_base);
+    uart_set_base(PTR_TABLE.uart_base);
     register_major_command  = (void *)(uptr)PTR_TABLE.register_major_command;
     dagent_command_loop2     = (void *)(uptr)PTR_TABLE.dagent_command_loop2;
     heap_struct              = (uptr)PTR_TABLE.heap_struct;

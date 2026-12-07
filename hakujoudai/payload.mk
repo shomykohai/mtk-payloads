@@ -24,8 +24,8 @@ archflags := -march=armv8-a -mcmodel=tiny -fno-pic -fno-pie -fno-plt
 ldflags-y := $(filter-out -lgcc,$(ldflags-y))
 endif
 
-cflags-common/xml.c  :=
-cflags-common/yxml.c :=
+cflags-common/lib/xml.c  :=
+cflags-common/lib/yxml.c :=
 
 srcs-y := \
 	$(if $(filter arm,$(ARCH)),hakujoudai/src/entry.S) \

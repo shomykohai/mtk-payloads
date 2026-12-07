@@ -4,9 +4,9 @@
  */
 
 #include <types.h>
-#include <libc.h>
+#include <lib/libc.h>
 #include <pointers.h>
-#include <debug.h>
+#include <lib/debug.h>
 #include <heap.h>
 #include <logo.h>
 #include <commands.h>

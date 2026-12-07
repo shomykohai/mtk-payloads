@@ -6,8 +6,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <heap.h>
-#include <debug.h>
-#include <libc.h>
+#include <lib/debug.h>
+#include <lib/libc.h>
 
 struct cmd_dpc_t *cmd_dpc = NULL;
 
