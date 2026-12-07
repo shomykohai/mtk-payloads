@@ -26,7 +26,7 @@ __attribute__((section(".text.start"))) int cmd_boot_to(com_channel_struct* chan
 
     void (*entry)(void *) = (void (*)(void *))((uintptr_t)target);
 
-    entry(&status);
+    entry(channel);
 
     channel->write((uint8_t*)&status, 4);
 
