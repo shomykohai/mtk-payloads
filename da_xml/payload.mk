@@ -15,7 +15,8 @@ cflags-da_xml/src/commands.c            += -O3
 cflags-da_xml/src/protocol_functions.c  += -O3
 
 srcs-y := \
-	da_xml/src/main.c \
 	da_xml/src/commands.c \
+	da_xml/src/init.c \
+	da_xml/src/main.c \
 	da_xml/src/protocol_functions.c \
 	$(srcs-y)

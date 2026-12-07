@@ -3,21 +3,22 @@
  * SPDX-FileCopyrightText: 2026 Shomy
  */
 
-#include "xml.h"
+#include <lib/xml.h>
 #include <types.h>
-#include <crypto/ssr/registers.h>
-#include <debug.h>
-#include <security/sej.h>
+#include <lib/debug.h>
+#include <crypto/sej.h>
 #include <mmio.h>
 #include <drivers/uart.h>
+#include <drivers/timer.h>
 #include <crypto/tzcc.h>
 #include <crypto/key_derive.h>
-#include <security/rpmb.h>
-#include <storage/mmc/rpmb_mmc.h>
+#include <drivers/rpmb.h>
+#include <drivers/rpmb_mmc.h>
 #include <da.h>
 #include <protocol_functions.h>
+#include <init.h>
 #include <commands.h>
-#include <nanoprintf.h>
+#include <lib/nanoprintf.h>
 
 #ifdef __aarch64__
 
@@ -68,19 +69,19 @@ int cmd_ack(struct com_channel_struct *channel, const char*) {
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
         "<ack>"
         "<status>OK</status>"
-        "<register_major_command>0x%08x</register_major_command>"
+        "<cmd_list>0x%08x</cmd_list>"
+        "<err_msg>0x%08x</err_msg>"
         "<malloc>0x%08x</malloc>"
         "<free>0x%08x</free>"
-        "<get_node_text>0x%08x</get_node_text>"
-        "<mxmlLoadString>0x%08x</mxmlLoadString>"
-        "<mmc_get_card>0x%08x</mmc_get_card>"
+        "<msdc_base>0x%08x</msdc_base>"
+        "<ufshci_base>0x%08x</ufshci_base>"
         "</ack>",
-        (unsigned int)(uintptr_t)register_major_command,
-        (unsigned int)(uintptr_t)malloc,
-        (unsigned int)(uintptr_t)free,
-        (unsigned int)(uintptr_t)get_node_text,
-        (unsigned int)(uintptr_t)mxmlLoadString,
-        (unsigned int)(uintptr_t)mmc_get_card
+        (unsigned int)PTR_TABLE.cmd_list,
+        (unsigned int)PTR_TABLE.err_msg,
+        (unsigned int)PTR_TABLE.malloc,
+        (unsigned int)PTR_TABLE.free,
+        (unsigned int)PTR_TABLE.msdc_base,
+        (unsigned int)PTR_TABLE.ufshci_base
     );
 
     status = upload(channel, target_file, ack_xml, (u32)len, "ACK");
@@ -97,11 +98,9 @@ int cmd_da_ctx(struct com_channel_struct *channel, const char* xml) {
     clear_error_msg();
 
     XML_LOAD(tree, xml, "da/arg/tzcc_base", "da/arg/ssr_base",
-                        "da/arg/sej_base", "da/arg/usb_log",
-                        "da/arg/storage", "da/arg/da2_base",
-                        "da/arg/da2_size", NULL);
+                        "da/arg/usb_log", "da/arg/storage",
+                        "da/arg/da2_base", "da/arg/da2_size", NULL);
 
-    uintptr_t sej_base  = XML_ATOULL(tree, "da/arg/sej_base");
     uintptr_t tzcc_base = XML_ATOULL(tree, "da/arg/tzcc_base");
     u32 da2_addr  = XML_ATOULL(tree, "da/arg/da2_base");
     u32 da2_size   = XML_ATOULL(tree, "da/arg/da2_size");
@@ -110,24 +109,26 @@ int cmd_da_ctx(struct com_channel_struct *channel, const char* xml) {
 
 #ifdef __aarch64__
     uintptr_t ssr_base = XML_ATOULL(tree, "da/arg/ssr_base");
-    set_ssr_base(ssr_base);
+    ssr_set_base(ssr_base);
 #endif
 
-    sej_init(sej_base);
-    set_tzcc_base(tzcc_base);
+    tzcc_set_base(tzcc_base);
 
     if (usb_log) {
         printf("Enabling USB logging\n");
         da_log_register(channel);
     }
 
-    printf("SEJ base: 0x%08" PRIx32 "\n", sej_base);
     printf("TZCC base: 0x%08" PRIx32 "\n", tzcc_base);
 
     storage_type storage_type_enum;
-    if (strncmp(storage, "EMMC", 4) == 0) {   printf("Storage type: eMMC\n");
+    if (strncmp(storage, "EMMC", 4) == 0) {
+        struct mmc_dev dev = {0};
+
+        printf("Storage type: eMMC\n");
         storage_type_enum = STORAGE_EMMC;
-        rpmb_mmc_setup(mmc_get_card);
+        if (!PTR_TABLE.msdc_base || mmc_init(&dev, PTR_TABLE.msdc_base, MMC_INIT_ATTACH))
+            storage_type_enum = STORAGE_UNKNOWN;
     } else {
         printf("Unsupported storage type in DA context: %s\n", storage);
         storage_type_enum = STORAGE_UNKNOWN;
@@ -135,7 +136,6 @@ int cmd_da_ctx(struct com_channel_struct *channel, const char* xml) {
 
     g_da_ctx = (da_ctx_t){
         .tzcc_base = tzcc_base,
-        .sej_base = sej_base,
         .da2_addr = da2_addr,
         .da2_size = da2_size,
         .storage = storage_type_enum,
@@ -393,10 +393,7 @@ int cmd_sej_aes(struct com_channel_struct *channel, const char* xml) {
         goto end;
     }
 
-    if (encrypt)
-        sp_sej_enc(data_buf, data_buf, params);
-    else
-        sp_sej_dec(data_buf, data_buf, params);
+    sej_aes(data_buf, data_buf, params);
 
     status = upload(channel, source_file, (const char*)data_buf, data_length, "SEJ AES result");
 

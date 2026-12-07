@@ -4,32 +4,33 @@
  */
 
 #include <types.h>
+#include <lib/nanoprintf.h>
+#include <lib/debug.h>
+#include <lib/libc.h>
+#include <init.h>
 #include <protocol_functions.h>
-#include <nanoprintf.h>
-#include <debug.h>
-#include <libc.h>
 
 #define XML_CMD_BUFF_LEN 0x80000
 #define CMD_RESULT_BUFF_LEN 64
 
 #define DA_LOG_BUF_SIZE 512
+#define ERR_MSG_BUF_LEN 4096
 
 struct com_channel_struct *global_channel;
 
 static int  da_log_pos = 0;
 char da_log_buf[DA_LOG_BUF_SIZE];
 
-void (*volatile register_major_command)(const char *, const char *, HHANDLE);
-void (*volatile clear_error_msg)(void);
-void (*volatile set_error_msg)(const char *, ...);
+static char *g_err_msg;
 
-void *(*volatile malloc)(size_t size);
 void (*volatile free)(void *ptr);
 
-char *(*volatile mxmlGetNodeText)(void*, const char*);
-void *(*volatile mxmlLoadString)(void*, const char*, void*);
 
-void *(*volatile mmc_get_card)(int card_id);
+void *malloc(size_t size) {
+    void *(*alloc)(size_t size, size_t align) = (void *)(uptr)PTR_TABLE.malloc;
+
+    return alloc(size, 0);
+}
 
 static void da_log_flush(void) {
     if (da_log_pos == 0 || global_channel == NULL)
@@ -39,9 +40,7 @@ static void da_log_flush(void) {
     da_log_pos = 0;
 }
 
-static void da_log_putc(int ch, void *ctx) {
-    (void)ctx;
-
+static void da_log_putc(int ch) {
     if (da_log_pos >= DA_LOG_BUF_SIZE)
         da_log_flush();
 
@@ -57,6 +56,43 @@ void da_log_register(struct com_channel_struct *channel) {
 
     global_channel = channel;
     printf_register_cb(da_log_putc);
+}
+
+void register_major_command(struct dagent_cmd *cmd) {
+    struct dagent_cmd **list = (struct dagent_cmd **)(uptr)PTR_TABLE.cmd_list;
+
+    cmd->next = *list;
+    *list = cmd;
+}
+
+void clear_error_msg(void) {
+    if (!g_err_msg) {
+        char **msg = (char **)(uptr)PTR_TABLE.err_msg;
+
+        if (!*msg)
+            *msg = malloc(ERR_MSG_BUF_LEN);
+
+        g_err_msg = *msg;
+    }
+
+    if (g_err_msg)
+        g_err_msg[0] = 0;
+}
+
+void set_error_msg(const char *fmt, ...) {
+    va_list ap;
+    u32 len;
+
+    if (!g_err_msg)
+        return;
+
+    len = strlen(g_err_msg);
+
+    va_start(ap, fmt);
+    npf_vsnprintf(g_err_msg + len, ERR_MSG_BUF_LEN - len, fmt, ap);
+    va_end(ap);
+
+    printf("%s", g_err_msg + len);
 }
 
 int download(struct com_channel_struct *channel, const char *filename, char **data_buf, u32 *data_len, const char *desc) {
@@ -330,6 +366,7 @@ int download_stream(struct com_channel_struct *channel, const char *filename, u3
 
     channel->write((u8 *)"OK", 3);
 
+    bool started = false;
     u32 xfered = 0;
     int status = STATUS_OK;
 
@@ -364,6 +401,7 @@ int download_stream(struct com_channel_struct *channel, const char *filename, u3
         }
 
         if (cb) {
+            started = true;
             status = cb(xfered, buf, chunk, ctx);
             if (status != 0) {
                 channel->write((u8 *)"ERR", 4);
@@ -374,6 +412,8 @@ int download_stream(struct com_channel_struct *channel, const char *filename, u3
         xfered += chunk;
         channel->write((u8 *)"OK", 3);
     }
+
+    if (started) cb(xfered, NULL, 0, ctx);
 
     free(buf);
 
@@ -442,6 +482,7 @@ int upload_stream(struct com_channel_struct *channel, const char *filename, u32 
         return STATUS_ERR;
     }
 
+    bool started = false;
     u32 xfered = 0;
     u32 left = size;
     int status = STATUS_OK;
@@ -459,6 +500,7 @@ int upload_stream(struct com_channel_struct *channel, const char *filename, u32 
         u32 todo = left > chunk_size ? chunk_size : left;
 
         if (cb) {
+            started = true;
             status = cb(xfered, buf, todo, ctx);
             if (status != 0) break;
         }
@@ -481,6 +523,8 @@ int upload_stream(struct com_channel_struct *channel, const char *filename, u32 
             break;
         }
     }
+
+    if (started) cb(xfered, NULL, 0, ctx);
 
     free(buf);
 

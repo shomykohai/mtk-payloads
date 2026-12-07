@@ -7,20 +7,23 @@
 #define DA_XML_PROTOCOL_FUNCTIONS_H
 
 #include <types.h>
-#include <libc.h>
-#include <debug.h>
-#include <stream.h>
-#include <xml.h>
+#include <lib/libc.h>
+#include <lib/debug.h>
+#include <lib/stream.h>
+#include <lib/xml.h>
+
+#define PTR_TABLE_MAGIC 0x54525450
 
 typedef struct __attribute__((packed)) pointer_table_t {
     u32 magic;
     u32 uart_base;
-    u32 register_major_command;
-    u32 clear_error_msg;
-    u32 set_error_msg;
+    u32 sej_base;
+    u32 msdc_base;
+    u32 ufshci_base;
+    u32 cmd_list;
+    u32 err_msg;
     u32 malloc;
     u32 free;
-    u32 mmc_get_card;
 } pointer_table_t;
 
 struct com_channel_struct {
@@ -35,10 +38,18 @@ struct com_channel_struct {
 
 typedef int (*HHANDLE)(struct com_channel_struct* /* channel */, const char* /* xml */);
 
+struct dagent_cmd {
+    struct dagent_cmd *next;
+    const char *version;
+    const char *str_id;
+    u32 sec_support;
+    HHANDLE handle;
+};
+
 // Protocol functions
-extern void (*volatile register_major_command)(const char *, const char *, HHANDLE);
-extern void (*volatile clear_error_msg)(void);
-extern void (*volatile set_error_msg)(const char *, ...);
+void register_major_command(struct dagent_cmd *cmd);
+void clear_error_msg(void);
+void set_error_msg(const char *fmt, ...);
 int download(struct com_channel_struct *channel, const char *filename, char **data_buf, u32 *data_len, const char *desc);
 int upload(struct com_channel_struct *channel, const char *filename, const char *data_buf, u32 data_len, const char *desc);
 int download_stream(struct com_channel_struct *channel, const char *filename, u32 chunk_size, data_stream_cb cb, void *ctx, const char *desc);
@@ -48,15 +59,8 @@ int upload_stream(struct com_channel_struct *channel, const char *filename, u32 
 void da_log_register(struct com_channel_struct *channel);
 
 // Memory
-extern void *(*volatile malloc)(size_t size);
+void *malloc(size_t size);
 extern void (*volatile free)(void *ptr);
-
-// Storage
-extern void *(*volatile mmc_get_card)(int card_id);
-
-// XML
-extern char *(*volatile mxmlGetNodeText)(void* /* tree */, const char* /* path */);
-extern void *(*volatile mxmlLoadString)(void*, const char*, void* /* callback */); // OPAQUE = 2
 
 extern struct com_channel_struct *global_channel;
 
