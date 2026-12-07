@@ -33,6 +33,8 @@ typedef struct {
     u32 sector_count;
 } storage_range_t;
 
+#define RPMB_WRITE_CHUNK 0x10000
+
 extern volatile da_ctx_t g_da_ctx;
 
 #endif //DA_XML_DA_H

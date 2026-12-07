@@ -547,7 +547,7 @@ int cmd_rpmb_write(struct com_channel_struct *channel, const char *xml) {
 
     struct rpmb_stream_ctx rctx = { .rpmb_part = rpmb_part, .start_sector = start_sector };
 
-    status = download_stream(channel, "rpmb_write.bin", 32 * 1024, rpmb_write_stream_cb, &rctx, "RPMB Write");
+    status = download_stream(channel, "rpmb_write.bin", RPMB_WRITE_CHUNK, rpmb_write_stream_cb, &rctx, "RPMB Write");
 
     if (status == STATUS_OK) {
         printf("Finished writing RPMB\n");
