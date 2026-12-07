@@ -269,7 +269,7 @@ u32 sej_prng(u32* iv, u32* out) {
 
     /* Switch SEJ back to AES */
     while(!(readl_relaxed(SEJ_ACON2) & SEJ_AES_RDY));
-    writel(SEJ_RNG_MOD_EN, SEJ_RCON);
+    writel(SEJ_RNG_MOD_DIS, SEJ_RCON);
 
     return 0;
 }
