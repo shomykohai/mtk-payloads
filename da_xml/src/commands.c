@@ -492,13 +492,6 @@ int cmd_rpmb_read(struct com_channel_struct *channel, const char *xml) {
         goto end;
     }
 
-    if (rpmb_is_initialized(rpmb_part) == false) {
-        printf("RPMB partition %u not initialized!\n", rpmb_part);
-        set_error_msg("RPMB partition not initialized");
-        status = STATUS_ERR;
-        goto end;
-    }
-
     u32 data_len = sector_count * RPMB_DATA_SZ;
     printf("RPMB: Reading 0x%" PRIx32 " bytes from partition %u, starting at sector %u\n", data_len, rpmb_part, start_sector);
 

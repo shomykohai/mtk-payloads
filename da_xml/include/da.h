@@ -15,7 +15,6 @@ typedef enum {
 } storage_type;
 
 typedef struct {
-    u32 sej_base;
     u32 tzcc_base;
     u32 da2_addr;
     u32 da2_size;
