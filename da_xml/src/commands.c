@@ -572,6 +572,7 @@ int cmd_rpmb_info(struct com_channel_struct *channel, const char *xml) {
     struct rpmb_info info;
     u32 regions;
     u32 total;
+    u32 wc;
 
     if (g_da_ctx.storage == STORAGE_UNKNOWN) {
         printf("Storage type unknown, cannot read RPMB!\n");
@@ -589,9 +590,11 @@ int cmd_rpmb_info(struct com_channel_struct *channel, const char *xml) {
 
     regions = info.region_count;
     total   = (u32)info.total_size;
+    wc      = info.region[0].write_counter;
 
     printf("RPMB Region count: %" PRIu32 "\n", regions);
     printf("RPMB Total size: %" PRIu32 "\n", total);
+    printf("RPMB region 0 write counter: %" PRIu32 "\n", wc);
 
     status = upload(channel, "rpmb_info.bin", (const char *)&info, sizeof(info), "RPMB info");
 
