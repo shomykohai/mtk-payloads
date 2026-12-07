@@ -455,3 +455,34 @@ int cmd_rpmb_write(com_channel_struct *channel) {
 
     return status;
 }
+
+int cmd_rpmb_info(com_channel_struct *channel) {
+    printf("\n\n*** Enter %s cmd ***\n\n", __func__);
+
+    struct rpmb_info info = {0};
+    int status = 0;
+    u32 regions;
+    u32 total;
+    u32 wc;
+
+    if (g_da_ctx.storage == STORAGE_UNKNOWN) {
+        printf("Storage type unknown, cannot read RPMB!\n");
+        status = STATUS_RPMB_STORAGE_NOT_SUPPORTED;
+    } else if (rpmb_get_info(&info)) {
+        printf("RPMB info unavailable\n");
+        memset(&info, 0, sizeof(info));
+        status = STATUS_RPMB_NOT_INIT;
+    } else {
+        regions = info.region_count;
+        total   = info.total_size;
+        wc      = info.region[0].write_counter;
+
+        printf("RPMB Region count: %" PRIu32 "\n", regions);
+        printf("RPMB Total size: %" PRIu32 "\n", total);
+        printf("RPMB region 0 write counter: %" PRIu32 "\n", wc);
+    }
+
+    channel->write((u8 *)&info, sizeof(info));
+
+    return status;
+}

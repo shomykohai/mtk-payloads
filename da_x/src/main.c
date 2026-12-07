@@ -38,6 +38,7 @@ __attribute__ ((section(".text.main"), used)) int main(void) {
     register_device_ctrl(0xF0008,(void*)cmd_rpmb_init);
     register_device_ctrl(0xF0009,(void*)cmd_rpmb_read);
     register_device_ctrl(0xF000A,(void*)cmd_rpmb_write);
+    register_device_ctrl(0xF000B,(void*)cmd_rpmb_info);
 
     printf("\nAll done! See you on the other side :)\n\n\n");
 

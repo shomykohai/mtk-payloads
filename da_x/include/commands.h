@@ -20,5 +20,6 @@ int cmd_sej_aes(com_channel_struct *channel);
 int cmd_rpmb_init(com_channel_struct *channel);
 int cmd_rpmb_read(com_channel_struct *channel);
 int cmd_rpmb_write(com_channel_struct *channel);
+int cmd_rpmb_info(com_channel_struct *channel);
 
 #endif //DA_X_COMMANDS_H
