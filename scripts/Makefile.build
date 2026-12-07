@@ -75,7 +75,7 @@ optflags   :=
 ldoptflags :=
 
 ifeq ($(lto),y)
-optflags += -flto
+optflags += -flto=auto
 endif
 
 ifeq ($(gc_sections),y)
