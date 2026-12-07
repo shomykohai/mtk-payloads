@@ -47,6 +47,7 @@ __attribute__((
 static u32 g_max_write_frames = RPMB_MAX_WRITE_FRAMES;
 static u16 g_last_result;
 static u8 g_prev_part;
+static u32 g_claims;
 static u8 g_key_status = RPMB_KEY_UNKNOWN;
 
 static int rpmb_mmc_check_range(u32 address, u32 blocks) {
@@ -68,15 +69,33 @@ static int rpmb_mmc_check_range(u32 address, u32 blocks) {
 }
 
 int rpmb_mmc_begin(u32 part) {
+    int res;
+
     UNUSED(part);
+
+    if (g_claims++)
+        return 0;
+
+    if (g_mmc.ext_csd && (res = mmc_send_ext_csd(&g_mmc)))
+        goto fail;
 
     g_prev_part = mmc_get_part(&g_mmc);
 
-    return mmc_switch_part(&g_mmc, MMC_PART_RPMB);
+    if ((res = mmc_switch_part(&g_mmc, MMC_PART_RPMB)))
+        goto fail;
+
+    return 0;
+
+fail:
+    g_claims = 0;
+    return res;
 }
 
 int rpmb_mmc_end(u32 part) {
     UNUSED(part);
+
+    if (!g_claims || --g_claims)
+        return 0;
 
     return mmc_switch_part(&g_mmc, g_prev_part);
 }
@@ -111,16 +130,13 @@ int rpmb_mmc_read_result(struct mmc_dev *dev, struct rpmb_frame *frame) {
 }
 
 int rpmb_mmc_init(u32 part, u8 *rpmb_key) {
-    UNUSED(part);
-
     struct rpmb_frame frame __attribute__((aligned(MMC_DMA_ALIGN)));
     u8 mac[HMAC_SHA256_DIGEST_SIZE];
     u16 result;
     u32 counter;
     int res;
-    u8 prev = mmc_get_part(&g_mmc);
 
-    if ((res = mmc_switch_part(&g_mmc, MMC_PART_RPMB)))
+    if ((res = rpmb_mmc_begin(part)))
         return res;
 
     if ((res = rpmb_mmc_read_counter(&g_mmc, &frame)))
@@ -156,21 +172,18 @@ int rpmb_mmc_init(u32 part, u8 *rpmb_key) {
     g_rpmb_initialized = res == 0;
 
 out:
-    mmc_switch_part(&g_mmc, prev);
+    rpmb_mmc_end(part);
     return res;
 }
 
 int rpmb_mmc_read(u32 part, u32 address, u8 *data) {
-    UNUSED(part);
-
     struct rpmb_frame frame __attribute__((aligned(MMC_DMA_ALIGN)));
     int res;
-    u8 prev = mmc_get_part(&g_mmc);
 
     if ((res = rpmb_mmc_check_range(address, 1)))
         return res;
 
-    if ((res = mmc_switch_part(&g_mmc, MMC_PART_RPMB)))
+    if ((res = rpmb_mmc_begin(part)))
         return res;
 
     memset(&frame, 0, sizeof(frame));
@@ -189,7 +202,7 @@ int rpmb_mmc_read(u32 part, u32 address, u8 *data) {
         memcpy(data, frame.data, RPMB_DATA_SZ);
 
 out:
-    mmc_switch_part(&g_mmc, prev);
+    rpmb_mmc_end(part);
     return res;
 }
 
@@ -272,16 +285,13 @@ static int rpmb_mmc_read_data_frames(struct mmc_dev *dev, u8 *out_data, u32 fram
 }
 
 int rpmb_mmc_read_blocks(u32 part, u32 address, u32 blocks, u8 *data) {
-    UNUSED(part);
-
     struct rpmb_frame frame __attribute__((aligned(MMC_DMA_ALIGN)));
     int res;
-    u8 prev = mmc_get_part(&g_mmc);
 
     if ((res = rpmb_mmc_check_range(address, blocks)))
         return res;
 
-    if ((res = mmc_switch_part(&g_mmc, MMC_PART_RPMB)))
+    if ((res = rpmb_mmc_begin(part)))
         return res;
 
     for (u32 i = 0; i < blocks; i += RPMB_MAX_READ_FRAMES) {
@@ -302,21 +312,18 @@ int rpmb_mmc_read_blocks(u32 part, u32 address, u32 blocks, u8 *data) {
     }
 
 out:
-    mmc_switch_part(&g_mmc, prev);
+    rpmb_mmc_end(part);
     return res;
 }
 
 int rpmb_mmc_write(u32 part, u32 address, u8 *data, const u8 *rpmb_key) {
-    UNUSED(part);
-
     struct rpmb_frame frame __attribute__((aligned(MMC_DMA_ALIGN)));
     int res;
-    u8 prev = mmc_get_part(&g_mmc);
 
     if ((res = rpmb_mmc_check_range(address, 1)))
         return res;
 
-    if ((res = mmc_switch_part(&g_mmc, MMC_PART_RPMB)))
+    if ((res = rpmb_mmc_begin(part)))
         return res;
 
     if ((res = rpmb_mmc_read_counter(&g_mmc, &frame)))
@@ -339,13 +346,11 @@ int rpmb_mmc_write(u32 part, u32 address, u8 *data, const u8 *rpmb_key) {
     res = rpmb_mmc_read_result(&g_mmc, &frame);
 
 out:
-    mmc_switch_part(&g_mmc, prev);
+    rpmb_mmc_end(part);
     return res;
 }
 
 int rpmb_mmc_write_blocks(u32 part, u32 address, u32 blocks, u8 *data, const u8 *rpmb_key) {
-    UNUSED(part);
-
     struct rpmb_frame frame __attribute__((aligned(MMC_DMA_ALIGN)));
     u32 max_frames = g_max_write_frames;
     u32 wr_cnt;
@@ -353,12 +358,11 @@ int rpmb_mmc_write_blocks(u32 part, u32 address, u32 blocks, u8 *data, const u8 
     u32 took_us;
     u32 done = 0;
     int res;
-    u8 prev = mmc_get_part(&g_mmc);
 
     if ((res = rpmb_mmc_check_range(address, blocks)))
         return res;
 
-    if ((res = mmc_switch_part(&g_mmc, MMC_PART_RPMB)))
+    if ((res = rpmb_mmc_begin(part)))
         return res;
 
     if ((res = rpmb_mmc_read_counter(&g_mmc, &frame)))
@@ -432,21 +436,18 @@ int rpmb_mmc_write_blocks(u32 part, u32 address, u32 blocks, u8 *data, const u8 
             took_us, max_frames, wr_cnt);
 
 out:
-    mmc_switch_part(&g_mmc, prev);
+    rpmb_mmc_end(part);
     return res;
 }
 
 int rpmb_mmc_program_key(u32 part, const u8 *rpmb_key) {
-    UNUSED(part);
-
     struct rpmb_frame frame __attribute__((aligned(MMC_DMA_ALIGN)));
     int res;
-    u8 prev = mmc_get_part(&g_mmc);
 
     if (!g_mmc_valid)
         return -1;
 
-    if ((res = mmc_switch_part(&g_mmc, MMC_PART_RPMB)))
+    if ((res = rpmb_mmc_begin(part)))
         return res;
 
     memset(&frame, 0, sizeof(frame));
@@ -467,24 +468,21 @@ int rpmb_mmc_program_key(u32 part, const u8 *rpmb_key) {
         g_key_status = RPMB_KEY_PROGRAMMED;
 
 out:
-    mmc_switch_part(&g_mmc, prev);
+    rpmb_mmc_end(part);
     return res;
 }
 
 int rpmb_mmc_get_write_counter(u32 part, u32 *counter) {
     struct rpmb_frame frame __attribute__((aligned(MMC_DMA_ALIGN)));
     int res;
-    u8 prev = mmc_get_part(&g_mmc);
 
-    UNUSED(part);
-
-    if ((res = mmc_switch_part(&g_mmc, MMC_PART_RPMB)))
+    if ((res = rpmb_mmc_begin(part)))
         return res;
 
     if (!(res = rpmb_mmc_read_counter(&g_mmc, &frame)))
         *counter = be32_to_cpu(frame.wr_cnt);
 
-    mmc_switch_part(&g_mmc, prev);
+    rpmb_mmc_end(part);
 
     return res;
 }
