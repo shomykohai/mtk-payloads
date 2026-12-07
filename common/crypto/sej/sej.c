@@ -163,7 +163,7 @@ int sej_set_key(AES_KEY_ID id,AES_KEY_SZ key) {
     for(int i=0; i < 8; i++)
         writel(0, SEJ_AKEY0 + (i * 4));
 
-    u8 *p_key = g_sej_ctx.hw_key;
+    u32 *p_key = (u32 *)g_sej_ctx.hw_key;
 
     switch (id) {
         case AES_HW_KEY:
@@ -182,20 +182,18 @@ int sej_set_key(AES_KEY_ID id,AES_KEY_SZ key) {
         case AES_HW_WRAP_KEY:
             break;
         case AES_RID_KEY:
-            p_key = g_sej_ctx.rid_key;
+            p_key = (u32 *)g_sej_ctx.rid_key;
             break;
         case AES_CUSTOM_KEY:
-            p_key = g_sej_ctx.custom_key;
+            p_key = (u32 *)g_sej_ctx.custom_key;
             break;
         default:
-            p_key = g_sej_ctx.sw_key;
+            p_key = (u32 *)g_sej_ctx.sw_key;
     }
 
     writel(readl(SEJ_ACONK) & ~SEJ_AES_BK2C, SEJ_ACONK);
-    for (int i=0; i < 8; i++) {
-        u32 word = cpu_to_be32(p_key[i]);
-        writel(word, SEJ_AKEY0 + (i * 4));
-    }
+    for (int i=0; i < 8; i++)
+        writel(cpu_to_be32(p_key[i]), SEJ_AKEY0 + (i * 4));
 
     return 0;
 }
