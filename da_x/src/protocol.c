@@ -28,10 +28,8 @@ static void da_log_flush(void)
     da_log_pos = 0;
 }
 
-static void da_log_putc(int ch, void *ctx)
+static void da_log_putc(int ch)
 {
-    (void)ctx;
-
     if (da_log_pos >= DA_LOG_BUF_SIZE)
         da_log_flush();
 
