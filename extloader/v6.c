@@ -25,6 +25,8 @@ struct com_channel_struct {
 extern __attribute__((visibility("hidden"))) uintptr_t __bss_start[];
 extern __attribute__((visibility("hidden"))) uintptr_t __bss_end[];
 
+static uintptr_t xml_hex(const char *xml, const char *tag);
+
 __attribute__((section(".text.start"))) int cmd_boot_to(struct com_channel_struct* channel, const char* xml) {
     uintptr_t *dst = __bss_start;
     while (dst < __bss_end) {
@@ -33,6 +35,11 @@ __attribute__((section(".text.start"))) int cmd_boot_to(struct com_channel_struc
 
     __attribute__((aligned(16))) char buf[16];
     uint32_t xfered = 0, total_length = 0, chunk;
+
+    uintptr_t at = xml_hex(xml, "<at_address>");
+
+    if (!at)
+        at = EXT_ADDR;
 
     channel->write((uint8_t *)XML_CMD, sizeof(XML_CMD));
 
@@ -45,7 +52,7 @@ __attribute__((section(".text.start"))) int cmd_boot_to(struct com_channel_struc
 
     goto entry;
     while (xfered < total_length) {
-        channel->read((uint8_t *)(EXT_ADDR + xfered), &chunk);
+        channel->read((uint8_t *)(at + xfered), &chunk);
         xfered += chunk;
 entry:
         channel->write((uint8_t *)"OK", 3);
@@ -60,6 +67,36 @@ entry:
     }
 
     int status = STATUS_OK;
-    ((void(*)(void*))EXT_ADDR)(&status);
+    ((void(*)(void*))at)(channel);
     return status;
+}
+
+static uintptr_t xml_hex(const char *xml, const char *tag) {
+    for (; *xml; xml++) {
+        const char *p = xml, *t = tag;
+        uintptr_t val = 0;
+
+        while (*t && *p == *t) {
+            p++;
+            t++;
+        }
+
+        if (*t)
+            continue;
+
+        for (p += 2;; p++) {
+            char c = *p | 0x20;
+
+            if (c >= '0' && c <= '9')
+                c -= '0';
+            else if (c >= 'a' && c <= 'f')
+                c -= 'a' - 10;
+            else
+                return val;
+
+            val = val << 4 | c;
+        }
+    }
+
+    return 0;
 }
