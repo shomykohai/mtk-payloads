@@ -23,6 +23,7 @@ static struct dagent_cmd cmds[] = {
     { .version = "1", .str_id = CMD_RPMB_INIT,     .handle = cmd_rpmb_init },
     { .version = "1", .str_id = CMD_RPMB_READ,     .handle = cmd_rpmb_read },
     { .version = "1", .str_id = CMD_RPMB_WRITE,    .handle = cmd_rpmb_write },
+    { .version = "1", .str_id = CMD_RPMB_INFO,     .handle = cmd_rpmb_info },
 };
 
 __attribute__((section(".text.main"))) int main(void) {

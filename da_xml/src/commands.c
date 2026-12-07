@@ -560,3 +560,41 @@ int cmd_rpmb_write(struct com_channel_struct *channel, const char *xml) {
 end:
     return status;
 }
+
+int cmd_rpmb_info(struct com_channel_struct *channel, const char *xml) {
+    (void)xml;
+
+    printf("\n\n*** Enter [%s] Cmd ***\n\n", __func__);
+
+    clear_error_msg();
+
+    int status = STATUS_OK;
+    struct rpmb_info info;
+    u32 regions;
+    u32 total;
+
+    if (g_da_ctx.storage == STORAGE_UNKNOWN) {
+        printf("Storage type unknown, cannot read RPMB!\n");
+        set_error_msg("Storage type unknown, cannot read RPMB");
+        status = STATUS_ERR;
+        goto end;
+    }
+
+    if (rpmb_get_info(&info)) {
+        printf("RPMB info unavailable\n");
+        set_error_msg("RPMB partition not initialized");
+        status = STATUS_ERR;
+        goto end;
+    }
+
+    regions = info.region_count;
+    total   = (u32)info.total_size;
+
+    printf("RPMB Region count: %" PRIu32 "\n", regions);
+    printf("RPMB Total size: %" PRIu32 "\n", total);
+
+    status = upload(channel, "rpmb_info.bin", (const char *)&info, sizeof(info), "RPMB info");
+
+end:
+    return status;
+}
