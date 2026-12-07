@@ -156,6 +156,7 @@ int upload_data(com_channel_struct* channel, const u8* src, u64 size, const char
 }
 
 int download_data_stream(com_channel_struct* channel, u64 size, u32 chunk_size, data_stream_cb cb, void *ctx, const char* desc) {
+    bool started = false;
     u64 total_received = 0;
     u32 ack = 0;
     u32 ack_length = 4;
@@ -219,6 +220,7 @@ int download_data_stream(com_channel_struct* channel, u64 size, u32 chunk_size, 
             }
 
             if (cb && chunk_status == 0) {
+                started = true;
                 int cb_status = cb(total_received + chunk_received, buf, read_len, ctx);
                 if (cb_status != 0) {
                     printf("%s callback failed with status %d\n", desc, cb_status);
@@ -243,11 +245,14 @@ int download_data_stream(com_channel_struct* channel, u64 size, u32 chunk_size, 
     status = 0;
 
 out:
+    if (started) cb(total_received, NULL, 0, ctx);
+
     free(buf);
     return status;
 }
 
 int upload_data_stream(com_channel_struct* channel, u64 size, u32 chunk_size, data_stream_cb cb, void *ctx, const char* desc) {
+    bool started = false;
     u64 total_sent = 0;
     u32 to_read = 4;
     u32 zero = 0;
@@ -271,6 +276,7 @@ int upload_data_stream(com_channel_struct* channel, u64 size, u32 chunk_size, da
         u32 to_send = (size - total_sent) > chunk_size ? chunk_size : (size - total_sent);
 
         if (cb) {
+            started = true;
             status = cb(total_sent, buf, to_send, ctx);
             if (status != 0) {
                 printf("%s callback failed with status %d\n", desc, status);
@@ -303,6 +309,8 @@ int upload_data_stream(com_channel_struct* channel, u64 size, u32 chunk_size, da
     status = 0;
 
 out:
+    if (started) cb(total_sent, NULL, 0, ctx);
+
     free(buf);
     return status;
 }
